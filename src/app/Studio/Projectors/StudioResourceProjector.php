@@ -6,6 +6,7 @@ use App\Models\StudioResource;
 use App\Models\StudioResourceAssignment;
 use App\Models\StudioResourceDestination;
 use App\Models\StudioResourceFile;
+use App\Studio\Events\ArticleManuscriptUrlRecorded;
 use App\Studio\Events\MaterialAttachedToArticle;
 use App\Studio\Events\PublicationInfoRecorded;
 use App\Studio\Events\RecordingWaitCleared;
@@ -15,6 +16,7 @@ use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
 use App\Studio\Events\ResourceRegistered;
 use App\Studio\Events\ResourceRenamed;
+use App\Studio\Events\ResourceRetired;
 use App\Studio\Events\StageAssigneesRecorded;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -48,6 +50,24 @@ class StudioResourceProjector extends Projector
     public function onResourceDetailsUpdated(ResourceDetailsUpdated $event): void
     {
         $this->update($event, ['url' => $event->url, 'summary' => $event->summary]);
+    }
+
+    public function onArticleManuscriptUrlRecorded(ArticleManuscriptUrlRecorded $event): void
+    {
+        $this->update($event, ['manuscript_url' => $event->url]);
+    }
+
+    /** 廃止した Resource は Read Model から消し、記事との紐付けも外す。イベントは履歴として残る。 */
+    public function onResourceRetired(ResourceRetired $event): void
+    {
+        $resource = $this->resource($event);
+
+        StudioResourceFile::query()->where('resource_id', $resource->id)->delete();
+        StudioResourceAssignment::query()->where('resource_id', $resource->id)->delete();
+        StudioResourceDestination::query()->where('resource_id', $resource->id)->delete();
+        DB::table('studio_article_materials')
+            ->where('material_id', $resource->id)->orWhere('article_id', $resource->id)->delete();
+        $resource->writeable()->delete();
     }
 
     public function onMaterialAttachedToArticle(MaterialAttachedToArticle $event): void

@@ -46,7 +46,7 @@
                 <details class="relative lg:mb-4">
                     <summary class="studio-button-primary w-full cursor-pointer list-none [&::-webkit-details-marker]:hidden">＋ 新規登録</summary>
                     <ul class="absolute left-0 z-20 mt-1 w-40 rounded-md border border-gray-200 bg-white py-1 shadow-lg lg:inset-x-0 lg:w-auto">
-                        @foreach (\App\Studio\ResourceKind::cases() as $kind)
+                        @foreach (\App\Studio\ResourceKind::registrable() as $kind)
                             <li><a href="{{ route('studio.resources.create', $kind) }}" class="block px-3 py-1.5 hover:bg-gray-100">{{ $kind->label() }}</a></li>
                         @endforeach
                     </ul>

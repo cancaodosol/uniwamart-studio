@@ -2,6 +2,7 @@
 
 namespace App\Studio;
 
+use App\Studio\Events\ArticleManuscriptUrlRecorded;
 use App\Studio\Events\MaterialAttachedToArticle;
 use App\Studio\Events\PublicationInfoRecorded;
 use App\Studio\Events\RecordingWaitCleared;
@@ -11,6 +12,7 @@ use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
 use App\Studio\Events\ResourceRegistered;
 use App\Studio\Events\ResourceRenamed;
+use App\Studio\Events\ResourceRetired;
 use App\Studio\Events\StageAssigneesRecorded;
 use App\Studio\Exceptions\ResourceRuleViolation;
 use Spatie\EventSourcing\AggregateRoots\AggregateRoot;
@@ -34,6 +36,10 @@ final class StudioResourceAggregate extends AggregateRoot
 
     private ?string $summary = null;
 
+    private ?string $manuscriptUrl = null;
+
+    private bool $retired = false;
+
     private ?ResourceProgress $progress = null;
 
     private bool $waitingForRecording = false;
@@ -47,9 +53,20 @@ final class StudioResourceAggregate extends AggregateRoot
     /** @var array<string, list<string>> */
     private array $assignees = [];
 
-    public function register(ResourceKind $kind, string $name, ?string $url, ?string $summary, ?ResourceProgress $progress = null): static
-    {
+    public function register(
+        ResourceKind $kind,
+        string $name,
+        ?string $url,
+        ?string $summary,
+        ?ResourceProgress $progress = null,
+        ?string $manuscriptUrl = null,
+    ): static {
         $this->guardNotRegistered();
+
+        if (! $kind->isRegistrable()) {
+            throw ResourceRuleViolation::on('kind', '原稿は登録できません。記事の「原稿 URL」に登録してください。');
+        }
+
         $name = $this->guardName($name);
         $this->guardDetails($kind, $url, $summary);
 
@@ -57,10 +74,18 @@ final class StudioResourceAggregate extends AggregateRoot
             $this->guardProgress($kind, $progress);
         }
 
+        if ($manuscriptUrl !== null) {
+            $this->guardManuscriptUrl($kind);
+        }
+
         $this->recordThat(new ResourceRegistered($kind->value, $url, $summary, $name));
 
         if ($progress !== null) {
             $this->recordThat(new ResourceProgressRecorded($progress->value));
+        }
+
+        if ($manuscriptUrl !== null) {
+            $this->recordThat(new ArticleManuscriptUrlRecorded($manuscriptUrl));
         }
 
         return $this;
@@ -113,15 +138,30 @@ final class StudioResourceAggregate extends AggregateRoot
         return $this->recordThat(new ResourceDetailsUpdated($url, $summary));
     }
 
-    /** 素材の種類は別 Aggregate の事実なので、呼び出し側が Read Model から渡す。 */
-    public function attachMaterial(string $materialUuid, ResourceKind $materialKind): static
+    /** 記事の原稿の URL を記録する。null で消せる。URL の形式は問わない。 */
+    public function recordManuscriptUrl(?string $url): static
+    {
+        $this->guardManuscriptUrl($this->registeredKind());
+
+        if ($url === $this->manuscriptUrl) {
+            return $this;
+        }
+
+        return $this->recordThat(new ArticleManuscriptUrlRecorded($url));
+    }
+
+    /**
+     * 素材の種類は別 Aggregate の事実なので、呼び出し側が Read Model から渡す。
+     * 原稿は廃止したため紐付けられない（取り込み前の紐付けを記録し直す場合だけ $legacy で許す）。
+     */
+    public function attachMaterial(string $materialUuid, ResourceKind $materialKind, bool $legacy = false): static
     {
         if ($this->registeredKind() !== ResourceKind::Article) {
             throw ResourceRuleViolation::on('material_id', '素材を紐付けられるのは記事のみです。');
         }
 
-        if ($materialKind === ResourceKind::Article) {
-            throw ResourceRuleViolation::on('material_id', '登録済みの音声・動画・写真・原稿を選んでください。');
+        if ($materialKind === ResourceKind::Article || ($materialKind === ResourceKind::Draft && ! $legacy)) {
+            throw ResourceRuleViolation::on('material_id', '登録済みの音声・動画・写真を選んでください。');
         }
 
         if (isset($this->materialUuids[$materialUuid])) {
@@ -242,6 +282,23 @@ final class StudioResourceAggregate extends AggregateRoot
         return $this;
     }
 
+    /**
+     * 廃止した原稿を一覧・素材から外す。原稿の URL と概要文は、呼び出し側が先に記事へ移しておく。
+     * 廃止は原稿だけに使い、すでに廃止済みなら何も記録しない。
+     */
+    public function retire(): static
+    {
+        if ($this->retired) {
+            return $this;
+        }
+
+        if ($this->registeredKind() !== ResourceKind::Draft) {
+            throw ResourceRuleViolation::on('resource', '廃止できるのは原稿のみです。');
+        }
+
+        return $this->recordThat(new ResourceRetired);
+    }
+
     protected function applyResourceRegistered(ResourceRegistered $event): void
     {
         $this->kind = ResourceKind::from($event->kind);
@@ -259,6 +316,16 @@ final class StudioResourceAggregate extends AggregateRoot
     {
         $this->url = $event->url;
         $this->summary = $event->summary;
+    }
+
+    protected function applyArticleManuscriptUrlRecorded(ArticleManuscriptUrlRecorded $event): void
+    {
+        $this->manuscriptUrl = $event->url;
+    }
+
+    protected function applyResourceRetired(ResourceRetired $event): void
+    {
+        $this->retired = true;
     }
 
     protected function applyMaterialAttachedToArticle(MaterialAttachedToArticle $event): void
@@ -297,7 +364,18 @@ final class StudioResourceAggregate extends AggregateRoot
 
     private function registeredKind(): ResourceKind
     {
+        if ($this->retired) {
+            throw ResourceRuleViolation::on('resource', 'この Resource は廃止済みです。');
+        }
+
         return $this->kind ?? throw ResourceRuleViolation::on('resource', 'Resource が登録されていません。');
+    }
+
+    private function guardManuscriptUrl(ResourceKind $kind): void
+    {
+        if ($kind !== ResourceKind::Article) {
+            throw ResourceRuleViolation::on('manuscript_url', '原稿 URL を登録できるのは記事のみです。');
+        }
     }
 
     private function guardNotRegistered(): void

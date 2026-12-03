@@ -21,7 +21,7 @@ use Throwable;
  */
 class ResourceCommands
 {
-    /** @param array{kind: string, name: string, url?: ?string, summary?: ?string, progress?: ?string} $input */
+    /** @param array{kind: string, name: string, url?: ?string, manuscript_url?: ?string, summary?: ?string, progress?: ?string} $input */
     public function register(array $input): StudioResource
     {
         $uuid = (string) Str::uuid();
@@ -33,21 +33,26 @@ class ResourceCommands
             $input['url'] ?? null,
             $input['summary'] ?? null,
             $progress,
+            $input['manuscript_url'] ?? null,
         ));
 
         return StudioResource::query()->where('uuid', $uuid)->firstOrFail();
     }
 
     /**
-     * 名前の変更と URL・概要文の更新を一度に保存する。どちらかが拒否されれば両方とも保存しない。
+     * 名前・URL・原稿 URL・概要文の変更を一度に保存する。どれかが拒否されれば何も保存しない。
      *
-     * @param  array{kind?: string, name?: string, url?: ?string, summary?: ?string}  $input
+     * @param  array{kind?: string, name?: string, url?: ?string, manuscript_url?: ?string, summary?: ?string}  $input
      */
     public function update(StudioResource $resource, array $input): void
     {
         $this->handle($resource->uuid, function (StudioResourceAggregate $aggregate) use ($input) {
             if (array_key_exists('name', $input)) {
                 $aggregate->rename($input['name']);
+            }
+
+            if (array_key_exists('manuscript_url', $input)) {
+                $aggregate->recordManuscriptUrl($input['manuscript_url']);
             }
 
             return $aggregate->updateDetails(
@@ -65,7 +70,7 @@ class ResourceCommands
         $material = StudioResource::query()->find($materialId);
 
         if ($material === null) {
-            throw ValidationException::withMessages(['material_id' => '登録済みの音声・動画・写真・原稿を選んでください。']);
+            throw ValidationException::withMessages(['material_id' => '登録済みの音声・動画・写真を選んでください。']);
         }
 
         $this->handle($article->uuid, fn (StudioResourceAggregate $aggregate) => $aggregate->attachMaterial(

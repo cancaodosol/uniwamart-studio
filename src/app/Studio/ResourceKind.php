@@ -33,7 +33,22 @@ enum ResourceKind: string
 
     public function hasSummary(): bool
     {
-        return $this === self::Draft;
+        return $this === self::Draft || $this === self::Article;
+    }
+
+    /**
+     * 新しく登録できる種類か。原稿は廃止し、記事の「原稿 URL」で扱う。
+     * 過去のイベントを再生できるよう、原稿の値そのものは残している。
+     */
+    public function isRegistrable(): bool
+    {
+        return $this !== self::Draft;
+    }
+
+    /** @return list<self> */
+    public static function registrable(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $kind) => $kind->isRegistrable()));
     }
 
     /** 制作進捗と公開情報を記録する種類か。写真・原稿は依頼先だけを記録する。 */
@@ -89,7 +104,7 @@ enum ResourceKind: string
         }
 
         if ($summary !== null && ! $this->hasSummary()) {
-            $errors['summary'] = '概要文を登録できるのは原稿のみです。';
+            $errors['summary'] = '概要文を登録できるのは記事のみです。';
         }
 
         return $errors;

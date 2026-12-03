@@ -33,7 +33,10 @@ class StudioResourceController extends Controller
 
     public function create(?ResourceKind $kind = null): View
     {
-        return view('studio.create', ['kind' => $kind, 'kinds' => ResourceKind::cases()]);
+        // 廃止した原稿の登録画面は開けない。
+        abort_if($kind !== null && ! $kind->isRegistrable(), 404);
+
+        return view('studio.create', ['kind' => $kind, 'kinds' => ResourceKind::registrable()]);
     }
 
     public function show(StudioResource $resource): View
@@ -49,7 +52,7 @@ class StudioResourceController extends Controller
             $data['materials'] = $resource->materials()->orderBy('studio_resources.id')
                 ->simplePaginate(30, ['studio_resources.id', 'studio_resources.kind', 'studio_resources.name'], 'materials')->withQueryString();
             $data['availableMaterials'] = StudioResource::query()
-                ->where('kind', '!=', ResourceKind::Article->value)
+                ->whereNotIn('kind', [ResourceKind::Article->value, ResourceKind::Draft->value])
                 ->whereNotIn('id', $resource->materials()->newPivotQuery()->select('material_id'))
                 ->orderBy('id')->simplePaginate(30, ['id', 'kind', 'name'], 'available')->withQueryString();
         }

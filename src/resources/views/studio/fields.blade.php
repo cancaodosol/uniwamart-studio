@@ -13,6 +13,19 @@
     @enderror
 @endif
 
+@if ($kind === \App\Studio\ResourceKind::Article)
+    <div>
+        <label for="manuscript_url" class="studio-label">原稿 URL</label>
+        <input id="manuscript_url" name="manuscript_url" type="url" value="{{ is_string($manuscriptUrl ?? null) ? $manuscriptUrl : '' }}" class="studio-input mt-1"
+            placeholder="https://docs.google.com/document/d/..."
+            @error('manuscript_url') aria-invalid="true" aria-describedby="manuscript_url-error" @enderror>
+        <p class="studio-help">Google ドキュメントなど、原稿の置き場所の URL を入力します。</p>
+        @error('manuscript_url')
+            <p class="studio-error" id="manuscript_url-error" role="alert">{{ $message }}</p>
+        @enderror
+    </div>
+@endif
+
 @if ($kind->hasSummary())
     <div>
         <label for="summary" class="studio-label">概要文</label>

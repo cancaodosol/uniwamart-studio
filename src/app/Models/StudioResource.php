@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class StudioResource extends IntegerKeyProjection
 {
     protected $fillable = [
-        'uuid', 'kind', 'name', 'url', 'summary', 'progress', 'waiting_for_recording',
+        'uuid', 'kind', 'name', 'url', 'manuscript_url', 'summary', 'progress', 'waiting_for_recording',
         'planned_on', 'published_on', 'created_at', 'updated_at',
     ];
 

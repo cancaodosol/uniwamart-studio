@@ -1,5 +1,6 @@
 <?php
 
+use App\Studio\Events\ArticleManuscriptUrlRecorded;
 use App\Studio\Events\MaterialAttachedToArticle;
 use App\Studio\Events\PublicationInfoRecorded;
 use App\Studio\Events\RecordingWaitCleared;
@@ -9,6 +10,7 @@ use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
 use App\Studio\Events\ResourceRegistered;
 use App\Studio\Events\ResourceRenamed;
+use App\Studio\Events\ResourceRetired;
 use App\Studio\Events\StageAssigneesRecorded;
 use Spatie\EventSourcing\EventSerializers\JsonEventSerializer;
 use Spatie\EventSourcing\Snapshots\EloquentSnapshot;
@@ -127,6 +129,8 @@ return [
         'studio_stage_assignees_recorded' => StageAssigneesRecorded::class,
         'studio_resource_file_attached' => ResourceFileAttached::class,
         'studio_resource_renamed' => ResourceRenamed::class,
+        'studio_article_manuscript_url_recorded' => ArticleManuscriptUrlRecorded::class,
+        'studio_resource_retired' => ResourceRetired::class,
     ],
 
     /*

@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Studio\Events\ArticleManuscriptUrlRecorded;
 use App\Studio\Events\MaterialAttachedToArticle;
 use App\Studio\Events\PublicationInfoRecorded;
 use App\Studio\Events\RecordingWaitCleared;
@@ -11,6 +12,7 @@ use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
 use App\Studio\Events\ResourceRegistered;
 use App\Studio\Events\ResourceRenamed;
+use App\Studio\Events\ResourceRetired;
 use App\Studio\Events\StageAssigneesRecorded;
 use App\Studio\Exceptions\ResourceRuleViolation;
 use App\Studio\ProductionStage;
@@ -204,6 +206,44 @@ class StudioResourceAggregateTest extends TestCase
         $this->assertViolation('name', fn () => StudioResourceAggregate::fake()
             ->given([new ResourceRegistered('audio', null, null, '第1回')])
             ->when(fn ($r) => $r->rename(str_repeat('あ', 256))));
+    }
+
+    public function test_drafts_cannot_be_registered_or_attached_and_only_drafts_can_be_retired(): void
+    {
+        $this->assertViolation('kind', fn () => StudioResourceAggregate::fake()
+            ->when(fn ($r) => $r->register(ResourceKind::Draft, '原稿', null, null)));
+
+        $article = fn () => StudioResourceAggregate::fake()->given([new ResourceRegistered('article', null, null, '記事')]);
+        $this->assertViolation('material_id', fn () => $article()->when(fn ($r) => $r->attachMaterial('draft-uuid', ResourceKind::Draft)));
+        $article()->when(fn ($r) => $r->attachMaterial('draft-uuid', ResourceKind::Draft, legacy: true))
+            ->assertRecorded([new MaterialAttachedToArticle('draft-uuid')]);
+        $this->assertViolation('resource', fn () => $article()->when(fn ($r) => $r->retire()));
+
+        StudioResourceAggregate::fake()->given([new ResourceRegistered('draft', null, null)])
+            ->when(fn ($r) => $r->retire())->assertRecorded([new ResourceRetired]);
+        StudioResourceAggregate::fake()->given([new ResourceRegistered('draft', null, null), new ResourceRetired])
+            ->when(fn ($r) => $r->retire())->assertNothingRecorded();
+        $this->assertViolation('resource', fn () => StudioResourceAggregate::fake()
+            ->given([new ResourceRegistered('draft', null, null), new ResourceRetired])
+            ->when(fn ($r) => $r->recordStageAssignees(ProductionStage::Review, ['山田'])));
+    }
+
+    public function test_only_articles_record_a_manuscript_url_and_unchanged_values_are_not_recorded(): void
+    {
+        $url = 'https://example.org/manuscripts/1';
+
+        StudioResourceAggregate::fake()
+            ->when(fn ($r) => $r->register(ResourceKind::Article, '記事', null, '概要', null, $url))
+            ->assertRecorded([new ResourceRegistered('article', null, '概要', '記事'), new ArticleManuscriptUrlRecorded($url)]);
+        StudioResourceAggregate::fake()->given([new ResourceRegistered('article', null, null, '記事'), new ArticleManuscriptUrlRecorded($url)])
+            ->when(fn ($r) => $r->recordManuscriptUrl($url))->assertNothingRecorded();
+        StudioResourceAggregate::fake()->given([new ResourceRegistered('article', null, null, '記事'), new ArticleManuscriptUrlRecorded($url)])
+            ->when(fn ($r) => $r->recordManuscriptUrl(null))->assertRecorded([new ArticleManuscriptUrlRecorded(null)]);
+
+        $this->assertViolation('manuscript_url', fn () => StudioResourceAggregate::fake()
+            ->when(fn ($r) => $r->register(ResourceKind::Video, '動画', null, null, null, $url)));
+        $this->assertViolation('manuscript_url', fn () => StudioResourceAggregate::fake()
+            ->given([new ResourceRegistered('photo', null, null, '写真')])->when(fn ($r) => $r->recordManuscriptUrl($url)));
     }
 
     private function assertViolation(string $field, callable $operation): void

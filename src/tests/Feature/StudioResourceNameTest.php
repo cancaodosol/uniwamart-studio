@@ -67,11 +67,12 @@ class StudioResourceNameTest extends TestCase
         $this->patch($audio, ['name' => '第2回 収録'])->assertRedirect($audio)->assertSessionHasNoErrors();
         $this->assertSame(['第2回 収録'], $this->nodeValues($this->get($audio), '//h1'));
 
-        $document = 'https://docs.google.com/document/d/draft-a/edit';
-        $draft = $this->register('draft', '原稿', ['url' => $document, 'summary' => '概要']);
-        $this->patch($draft, ['name' => '原稿 改訂版'])->assertSessionHasNoErrors();
+        $editor = 'https://example.org/blog/edit/1';
+        $manuscript = 'https://docs.google.com/document/d/draft-a/edit';
+        $article = $this->register('article', '記事', ['url' => $editor, 'manuscript_url' => $manuscript, 'summary' => '概要']);
+        $this->patch($article, ['name' => '記事 改訂版'])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('studio_resources', [
-            'id' => basename($draft), 'name' => '原稿 改訂版', 'url' => $document, 'summary' => '概要',
+            'id' => basename($article), 'name' => '記事 改訂版', 'url' => $editor, 'manuscript_url' => $manuscript, 'summary' => '概要',
         ]);
     }
 

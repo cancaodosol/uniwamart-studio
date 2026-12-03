@@ -21,27 +21,27 @@ class StudioResourceFieldsTest extends TestCase
     {
         $summary = str_repeat('a', 160).'z';
 
-        $detail = $this->post(route('studio.resources.store'), ['name' => '取材メモ', 'kind' => 'draft', 'summary' => $summary])
+        $detail = $this->post(route('studio.resources.store'), ['name' => '取材メモ', 'kind' => 'article', 'summary' => $summary])
             ->assertRedirect()->assertSessionHasNoErrors()->headers->get('Location');
 
         $this->get($detail)->assertOk()->assertSee($summary);
     }
 
-    public function test_long_draft_summaries_can_be_saved_and_updated_without_changing_the_link(): void
+    public function test_long_article_summaries_can_be_saved_and_updated_without_changing_the_link(): void
     {
-        $url = 'https://docs.google.com/document/d/draft-a/edit';
+        $url = 'https://example.org/blog/edit/1';
         $summary = str_repeat('概要文', 8000);
         $updated = $summary.'の追記';
 
         $detail = $this->post(route('studio.resources.store'), [
-            'name' => '取材メモ', 'kind' => 'draft', 'url' => $url, 'summary' => $summary,
+            'name' => '取材メモ', 'kind' => 'article', 'url' => $url, 'summary' => $summary,
         ])->assertRedirect()->assertSessionHasNoErrors()->headers->get('Location');
 
         $this->get($detail)->assertOk()->assertSee($summary);
         $this->patch($detail, ['summary' => $updated])->assertRedirect($detail)->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('studio_resources', [
-            'id' => basename($detail), 'kind' => 'draft', 'url' => $url, 'summary' => $updated,
+            'id' => basename($detail), 'kind' => 'article', 'url' => $url, 'summary' => $updated,
         ]);
         $this->get($detail)->assertOk()->assertSee('href="'.$url.'"', false)->assertSee($updated);
     }
@@ -65,7 +65,6 @@ class StudioResourceFieldsTest extends TestCase
     {
         return [
             'photo folder' => ['photo', 'https://example.org/photos/folder-a'],
-            'Google document' => ['draft', 'https://docs.google.com/document/d/draft-a/edit'],
             'blog editor' => ['article', 'https://example.org/blog/edit/1'],
         ];
     }
@@ -87,7 +86,6 @@ class StudioResourceFieldsTest extends TestCase
     {
         return [
             'photo folder' => ['photo', 'https://drive.google.com/drive/./folders/abc'],
-            'Google document' => ['draft', 'https://docs.google.com/document/./d/draft-a/edit'],
             'blog editor' => ['article', 'https://example.org/blog/./edit/1'],
         ];
     }
@@ -168,7 +166,8 @@ class StudioResourceFieldsTest extends TestCase
         $dotSegmentUrls = self::urlsWithDotSegments();
         yield 'blog editor with a dot segment in photo folder field' => [...$urls['photo folder'], $dotSegmentUrls['blog editor'][1]];
         yield 'Drive folder with a dot segment in blog editor field' => [...$urls['blog editor'], $dotSegmentUrls['photo folder'][1]];
-        yield 'document with a dot segment in photo folder field' => [...$urls['photo folder'], $dotSegmentUrls['Google document'][1]];
-        yield 'document with a dot segment in blog editor field' => [...$urls['blog editor'], $dotSegmentUrls['Google document'][1]];
+        $document = 'https://docs.google.com/document/./d/draft-a/edit';
+        yield 'document with a dot segment in photo folder field' => [...$urls['photo folder'], $document];
+        yield 'document with a dot segment in blog editor field' => [...$urls['blog editor'], $document];
     }
 }

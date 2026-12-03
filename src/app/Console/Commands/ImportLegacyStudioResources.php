@@ -53,7 +53,7 @@ class ImportLegacyStudioResources extends Command
                         ?? DB::table('studio_resources')->where('id', $link->material_id)->value('uuid');
                     $materialKind = $kinds[$link->material_id]
                         ?? DB::table('studio_resources')->where('id', $link->material_id)->value('kind');
-                    $article->attachMaterial($materialUuid, ResourceKind::from($materialKind));
+                    $article->attachMaterial($materialUuid, ResourceKind::from($materialKind), legacy: true);
                 }
 
                 $article->persist();

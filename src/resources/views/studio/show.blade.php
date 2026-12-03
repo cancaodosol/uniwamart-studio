@@ -44,6 +44,16 @@
                         <a class="studio-link break-all" href="{{ $resource->url }}">{{ $resource->url }}</a>
                     @endif
                 </section>
+                @if ($resource->kind === \App\Studio\ResourceKind::Article)
+                    <section>
+                        <h2 class="studio-section-title">原稿 URL</h2>
+                        @if ($resource->manuscript_url === null)
+                            <p class="text-gray-400">未登録</p>
+                        @else
+                            <a class="studio-link break-all" id="manuscript-url" href="{{ $resource->manuscript_url }}">{{ $resource->manuscript_url }}</a>
+                        @endif
+                    </section>
+                @endif
                 @if ($resource->kind->hasSummary())
                     <section>
                         <h2 class="studio-section-title">概要文</h2>

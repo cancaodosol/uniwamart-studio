@@ -41,8 +41,11 @@ class StudioResourceTest extends TestCase
             'audio' => ['音声', []],
             'video' => ['動画', []],
             'photo' => ['写真', ['url' => 'https://example.org/photos/folder-a']],
-            'draft' => ['原稿', ['url' => 'https://docs.google.com/document/d/draft-a/edit', 'summary' => '取材の概要']],
-            'article' => ['記事', ['url' => 'https://example.org/blog/edit/1']],
+            'article' => ['記事', [
+                'url' => 'https://example.org/blog/edit/1',
+                'manuscript_url' => 'https://docs.google.com/document/d/draft-a/edit',
+                'summary' => '取材の概要',
+            ]],
         ] as $kind => [$label, $fields]) {
             $formUrl = route('studio.resources.create', $kind);
             $kinds->assertSee('href="'.$formUrl.'"', false);
@@ -80,52 +83,55 @@ class StudioResourceTest extends TestCase
         $index = $this->get(route('studio.resources.index'))->assertOk();
         $this->assertEqualsCanonicalizing($detailUrls, $this->nodeValues($index, $catalogRows.'/td[1]/a/@href'));
 
-        $this->assertCount(5, array_unique($detailUrls));
-        $this->assertDatabaseCount('studio_resources', 5);
+        $this->assertCount(4, array_unique($detailUrls));
+        $this->assertDatabaseCount('studio_resources', 4);
+
+        // 原稿は廃止したので、新しく登録できない。
+        $kinds->assertDontSee('href="'.route('studio.resources.create', 'draft').'"', false);
+        $this->get(route('studio.resources.create', 'draft'))->assertNotFound();
+        $this->postJson(route('studio.resources.store'), ['name' => '原稿', 'kind' => 'draft'])
+            ->assertUnprocessable()->assertJsonValidationErrors('kind');
+        $this->assertDatabaseCount('studio_resources', 4);
     }
 
-    public function test_editing_a_linked_draft_preserves_unsubmitted_values_and_the_article_reference(): void
+    public function test_editing_an_article_preserves_unsubmitted_values_and_its_materials(): void
     {
+        $editor = 'https://example.org/blog/edit/1';
         $document = 'https://docs.google.com/document/d/draft-a/edit';
-        $draft = $this->registerResource('draft', ['url' => $document, 'summary' => '元の概要']);
-        $article = $this->registerResource('article', ['url' => 'https://example.org/blog/edit/1']);
-        $this->attachMaterial($article, $draft);
+        $photo = $this->registerResource('photo', ['url' => 'https://example.org/photos/folder-a']);
+        $article = $this->registerResource('article', ['url' => $editor, 'manuscript_url' => $document, 'summary' => '元の概要']);
+        $this->attachMaterial($article, $photo);
 
-        $this->get($article)->assertOk()->assertSee('href="'.$draft.'"', false);
-        $this->get($draft)->assertOk()->assertSee('元の概要');
-        $edit = route('studio.resources.edit', basename($draft));
-        $this->get($edit)->assertOk()->assertSee('action="'.$draft.'"', false)
+        $this->get($article)->assertOk()->assertSee('href="'.$photo.'"', false)->assertSee('元の概要')
+            ->assertSee('href="'.$document.'"', false);
+        $edit = route('studio.resources.edit', basename($article));
+        $this->get($edit)->assertOk()->assertSee('action="'.$article.'"', false)
             ->assertSee('name="_method" value="PATCH"', false)
-            ->assertSee('value="'.$document.'"', false)->assertSee('元の概要');
+            ->assertSee('value="'.$editor.'"', false)->assertSee('value="'.$document.'"', false)->assertSee('元の概要');
 
         $summary = '<取材メモ>を追記';
-        $this->from($edit)->post($draft, ['_method' => 'PATCH', 'summary' => $summary])->assertRedirect($draft);
+        $this->from($edit)->post($article, ['_method' => 'PATCH', 'summary' => $summary])->assertRedirect($article);
 
-        $this->get($article)->assertOk()->assertSee('href="'.$draft.'"', false);
-        $this->get($draft)->assertOk()->assertSee($summary)
-            ->assertDontSee($summary, false)->assertSee('href="'.$document.'"', false);
+        $this->get($article)->assertOk()->assertSee($summary)->assertDontSee($summary, false)
+            ->assertSee('href="'.$editor.'"', false)->assertSee('href="'.$document.'"', false)->assertSee('href="'.$photo.'"', false);
         $this->assertDatabaseHas('studio_article_materials', [
-            'article_id' => basename($article), 'material_id' => basename($draft),
+            'article_id' => basename($article), 'material_id' => basename($photo),
         ]);
 
-        $this->patch($draft, ['url' => '', 'summary' => ''])->assertRedirect($draft);
+        $this->patch($article, ['url' => '', 'manuscript_url' => '', 'summary' => ''])->assertRedirect($article);
         $this->assertDatabaseHas('studio_resources', [
-            'id' => basename($draft), 'kind' => 'draft', 'url' => null, 'summary' => null,
+            'id' => basename($article), 'kind' => 'article', 'url' => null, 'manuscript_url' => null, 'summary' => null,
         ]);
-        $this->get($draft)->assertOk()->assertDontSee('href="'.$document.'"', false)->assertDontSee($summary);
-        $this->get($article)->assertOk()->assertSee('href="'.$draft.'"', false);
-
-        $this->patch($article, ['url' => 'https://example.org/blog/edit/2'])->assertRedirect($article);
-        $this->get($article)->assertOk()
-            ->assertSee('href="https://example.org/blog/edit/2"', false)->assertSee('href="'.$draft.'"', false);
+        $this->get($article)->assertOk()->assertDontSee('href="'.$document.'"', false)->assertDontSee($summary)
+            ->assertSee('href="'.$photo.'"', false);
     }
 
     public function test_invalid_registration_and_editing_do_not_write_resource_values(): void
     {
-        $form = route('studio.resources.create', 'draft');
+        $form = route('studio.resources.create', 'article');
         $store = route('studio.resources.store');
         $summary = '入力途中';
-        $redirect = $this->from($form)->post($store, ['name' => '取材メモ', 'kind' => 'draft', 'url' => 'https://example.org/not-a-doc', 'summary' => $summary])
+        $redirect = $this->from($form)->post($store, ['name' => '取材メモ', 'kind' => 'article', 'url' => 'https://drive.google.com/drive/folders/abc', 'summary' => $summary])
             ->assertRedirect($form)->assertSessionHasErrors('url')->assertSessionHasInput('summary', $summary);
         $session = $redirect->getCookie(config('session.cookie'));
         $formWithErrors = $this->withCookie($session->getName(), $session->getValue())->get($form)->assertOk();
@@ -170,7 +176,6 @@ class StudioResourceTest extends TestCase
         $audio = $this->registerResource('audio');
         $video = $this->registerResource('video');
         $photo = $this->registerResource('photo', ['url' => 'https://example.org/photos/shared']);
-        $draft = $this->registerResource('draft', ['url' => 'https://docs.google.com/document/d/draft/edit', 'summary' => '概要']);
         $first = $this->registerResource('article', ['url' => 'https://example.org/blog/edit/1']);
         $second = $this->registerResource('article');
 
@@ -179,34 +184,33 @@ class StudioResourceTest extends TestCase
             ->assertSee('name="_token"', false);
 
         $this->assertSame(
-            ['', basename($audio), basename($video), basename($photo), basename($draft)],
+            ['', basename($audio), basename($video), basename($photo)],
             $this->nodeValues($firstDetail, '//select[@name="material_id"]/option/@value'),
         );
 
         $before = StudioResource::query()->orderBy('id')->get()->toArray();
-        foreach ([$audio, $photo, $draft, $video, $audio] as $material) {
+        foreach ([$audio, $photo, $video, $audio] as $material) {
             $this->attachMaterial($first, $material);
         }
 
         $this->assertSame([], $this->nodeValues($this->get($first)->assertOk(), '//select[@name="material_id"]/option/@value'));
         $secondDetail = $this->get($second)->assertOk();
         $this->assertSame(
-            ['', basename($audio), basename($video), basename($photo), basename($draft)],
+            ['', basename($audio), basename($video), basename($photo)],
             $this->nodeValues($secondDetail, '//select[@name="material_id"]/option/@value'),
         );
 
         $this->attachMaterial($second, $audio);
         $this->attachMaterial($second, $photo);
 
-        $this->assertSame([$audio, $video, $photo, $draft], $this->linkedMaterialUrls($this->get($first)->assertOk()));
+        $this->assertSame([$audio, $video, $photo], $this->linkedMaterialUrls($this->get($first)->assertOk()));
         $this->assertSame([$audio, $photo], $this->linkedMaterialUrls($this->get($second)->assertOk()));
         $this->get($audio)->assertOk()->assertSee('音声 #'.basename($audio));
         $this->get($video)->assertOk()->assertSee('動画 #'.basename($video));
         $this->get($photo)->assertOk()->assertSee('href="https://example.org/photos/shared"', false);
-        $this->get($draft)->assertOk()->assertSee('概要');
 
         $this->assertSame($before, StudioResource::query()->orderBy('id')->get()->toArray());
-        $this->assertDatabaseCount('studio_article_materials', 6);
+        $this->assertDatabaseCount('studio_article_materials', 5);
     }
 
     public function test_invalid_attachment_keeps_the_existing_article_links(): void

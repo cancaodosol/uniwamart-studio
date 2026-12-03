@@ -30,7 +30,7 @@
                 @csrf
                 <input type="hidden" name="kind" value="{{ $kind->value }}">
                 @include('studio.name-field', ['name' => old('name')])
-                @include('studio.fields', ['url' => old('url'), 'summary' => old('summary')])
+                @include('studio.fields', ['url' => old('url'), 'manuscriptUrl' => old('manuscript_url'), 'summary' => old('summary')])
                 @if ($kind->tracksProduction())
                     <div>
                         @include('studio.progress-select', ['kind' => $kind, 'selected' => old('progress'), 'optional' => true])

@@ -25,6 +25,7 @@
             @include('studio.fields', [
                 'kind' => $resource->kind,
                 'url' => old('url', $resource->url),
+                'manuscriptUrl' => old('manuscript_url', $resource->manuscript_url),
                 'summary' => old('summary', $resource->summary),
             ])
             <div class="flex items-center gap-4 pt-1">
