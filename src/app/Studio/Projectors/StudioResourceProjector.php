@@ -5,11 +5,13 @@ namespace App\Studio\Projectors;
 use App\Models\StudioResource;
 use App\Models\StudioResourceAssignment;
 use App\Models\StudioResourceDestination;
+use App\Models\StudioResourceFile;
 use App\Studio\Events\MaterialAttachedToArticle;
 use App\Studio\Events\PublicationInfoRecorded;
 use App\Studio\Events\RecordingWaitCleared;
 use App\Studio\Events\RecordingWaitMarked;
 use App\Studio\Events\ResourceDetailsUpdated;
+use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
 use App\Studio\Events\ResourceRegistered;
 use App\Studio\Events\StageAssigneesRecorded;
@@ -100,11 +102,30 @@ class StudioResourceProjector extends Projector
         }
     }
 
-    /** event-sourcing:replay の前に呼ばれる。特定の Aggregate の再生では、その子レコードだけを消す。 */
+    public function onResourceFileAttached(ResourceFileAttached $event): void
+    {
+        StudioResourceFile::new()->writeable()->create([
+            'resource_id' => $this->resource($event)->id,
+            'file_id' => $event->fileId,
+            'type' => $event->type,
+            'disk' => $event->disk,
+            'path' => $event->path,
+            'original_name' => $event->originalName,
+            'mime_type' => $event->mimeType,
+            'size' => $event->size,
+            'created_at' => $event->createdAt(),
+        ]);
+    }
+
+    /**
+     * event-sourcing:replay の前に呼ばれる。特定の Aggregate の再生では、その子レコードだけを消す。
+     * 消すのは Read Model だけで、ディスク上のファイル本体には触れない。
+     */
     public function resetState(?string $aggregateUuid = null): void
     {
         if ($aggregateUuid !== null) {
             $id = StudioResource::query()->where('uuid', $aggregateUuid)->value('id');
+            StudioResourceFile::query()->where('resource_id', $id)->delete();
             StudioResourceAssignment::query()->where('resource_id', $id)->delete();
             StudioResourceDestination::query()->where('resource_id', $id)->delete();
             DB::table('studio_article_materials')->where('article_id', $id)->delete();
@@ -114,6 +135,7 @@ class StudioResourceProjector extends Projector
 
         // truncate で自動採番も戻し、登録イベント順に元と同じ id を振り直す。
         Schema::withoutForeignKeyConstraints(function () {
+            StudioResourceFile::query()->truncate();
             StudioResourceAssignment::query()->truncate();
             StudioResourceDestination::query()->truncate();
             DB::table('studio_article_materials')->truncate();

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AttachStudioFilesRequest;
 use App\Http\Requests\AttachStudioMaterialRequest;
 use App\Http\Requests\RecordStudioAssigneesRequest;
 use App\Http\Requests\RecordStudioProgressRequest;
@@ -69,5 +70,12 @@ class StudioResourceCommandController extends Controller
         $this->commands->recordStageAssignees($resource, $stage, $request->assignees());
 
         return to_route('studio.resources.show', $resource);
+    }
+
+    public function attachFiles(AttachStudioFilesRequest $request, StudioResource $resource): RedirectResponse
+    {
+        $count = $this->commands->attachFiles($resource, $request->file('files'));
+
+        return to_route('studio.resources.show', $resource)->with('status', $count.' 件のファイルを保存しました。');
     }
 }

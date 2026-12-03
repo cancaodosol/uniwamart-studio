@@ -37,6 +37,11 @@ class StudioResource extends IntegerKeyProjection
         return $this->hasMany(StudioResourceDestination::class, 'resource_id')->orderBy('position');
     }
 
+    public function files(): HasMany
+    {
+        return $this->hasMany(StudioResourceFile::class, 'resource_id')->orderBy('id');
+    }
+
     public function assignments(): HasMany
     {
         return $this->hasMany(StudioResourceAssignment::class, 'resource_id')->orderBy('position');

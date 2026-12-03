@@ -63,6 +63,16 @@ enum ResourceKind: string
         return in_array($progress, $this->progressOptions(), true);
     }
 
+    /** Studio にファイルを保存できる種類なら、その種類のファイル。写真は撮影単位で複数の写真を持つ。 */
+    public function fileType(): ?ResourceFileType
+    {
+        return match ($this) {
+            self::Audio => ResourceFileType::Audio,
+            self::Photo => ResourceFileType::Photo,
+            self::Video, self::Draft, self::Article => null,
+        };
+    }
+
     /** 記事の担当者が手動で付け外しする「収録待ち」を持つ種類か。 */
     public function canWaitForRecording(): bool
     {

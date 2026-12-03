@@ -15,6 +15,11 @@
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
+                    @can(\App\Providers\AppServiceProvider::MANAGE_STUDIO)
+                        <x-nav-link :href="route('studio.resources.index')" :active="request()->routeIs('studio.*')">
+                            Studio
+                        </x-nav-link>
+                    @endcan
                 </div>
             </div>
 

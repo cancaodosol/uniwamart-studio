@@ -15,6 +15,13 @@ class StudioResourceTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAsStudioManager();
+    }
+
     public function test_each_kind_can_be_registered_and_opened_from_the_catalog(): void
     {
         $this->get('/')

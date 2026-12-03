@@ -5,10 +5,14 @@ namespace App\Studio;
 use App\Models\StudioResource;
 use App\Studio\Exceptions\ResourceRuleViolation;
 use Closure;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
 
 /**
  * Studio Resource の書き込み側の入口。判断は StudioResourceAggregate に任せる。
@@ -86,6 +90,64 @@ class ResourceCommands
             $stage,
             $assignees,
         ));
+    }
+
+    /**
+     * ファイル本体を非公開ディスクに置いてから、Aggregate に追加を記録させる。
+     * 1 件でも置けない、または記録できなければ、今回置いた本体をすべて消して何も保存しない。
+     *
+     * @param  list<UploadedFile>  $uploads
+     */
+    public function attachFiles(StudioResource $resource, array $uploads): int
+    {
+        $type = $resource->kind->fileType();
+        $disk = config('studio.files_disk');
+        $storage = null;
+        $stored = [];
+
+        try {
+            $storage = Storage::disk($disk);
+
+            foreach ($uploads as $upload) {
+                $fileId = (string) Str::uuid();
+                $path = $storage->putFileAs(
+                    'studio/resources/'.$resource->uuid,
+                    $upload,
+                    $fileId.'.'.strtolower($upload->getClientOriginalExtension()),
+                );
+
+                if ($path === false) {
+                    throw new RuntimeException($upload->getClientOriginalName().' を保存先に書き込めませんでした。');
+                }
+
+                $stored[] = [
+                    'fileId' => $fileId,
+                    'type' => $type,
+                    'disk' => $disk,
+                    'path' => $path,
+                    'originalName' => $upload->getClientOriginalName(),
+                    'mimeType' => $upload->getMimeType() ?? 'application/octet-stream',
+                    'size' => $upload->getSize(),
+                ];
+            }
+
+            $this->handle($resource->uuid, fn (StudioResourceAggregate $aggregate) => $aggregate->attachFiles($stored));
+        } catch (Throwable $exception) {
+            $storage?->delete(array_column($stored, 'path'));
+
+            if ($exception instanceof ValidationException) {
+                throw $exception;
+            }
+
+            // 保存先や記録の障害は原因を記録したうえで、利用者には保存されなかったことだけを伝える。
+            report($exception);
+
+            throw ValidationException::withMessages([
+                'files' => 'ファイルを保存できませんでした。今回選んだファイルは保存していません。時間をおいてもう一度お試しください。',
+            ]);
+        }
+
+        return count($stored);
     }
 
     /** @param Closure(StudioResourceAggregate): StudioResourceAggregate $decide */

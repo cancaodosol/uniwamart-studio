@@ -40,6 +40,12 @@
         legend { font-weight: 600; padding: 0 .25rem; }
         .checkbox { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
         .checkbox input { width: auto; margin: 0; }
+        .link-button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0; text-decoration: underline; }
+        .status { background: #e6f2ea; border: 1px solid #9cc5ab; border-radius: .5rem; padding: .75rem 1rem; margin: 0 0 1rem; }
+        .photos { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
+        .photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .4rem; background: #eef1ee; }
+        .photos p, .audios p { margin: .25rem 0 0; font-size: .875rem; overflow-wrap: anywhere; }
+        .audios audio { width: 100%; max-width: 40rem; }
         .stage + .stage { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid #d6dfd8; }
     </style>
 </head>
@@ -47,10 +53,22 @@
     <header>
         <div class="container row">
             <a href="{{ route('studio.resources.index') }}"><strong>Studio</strong></a>
-            <a href="{{ url('/') }}">ホーム</a>
+            <nav class="row">
+                <a href="{{ url('/') }}">ホーム</a>
+                @auth
+                    <span>{{ auth()->user()->name }}</span>
+                    <form method="post" action="{{ route('logout') }}">
+                        @csrf
+                        <button class="link-button" type="submit">ログアウト</button>
+                    </form>
+                @endauth
+            </nav>
         </div>
     </header>
     <main class="container">
+        @if (session('status'))
+            <p class="status" role="status">{{ session('status') }}</p>
+        @endif
         @yield('content')
     </main>
 </body>

@@ -28,6 +28,55 @@
         @endif
     </section>
 
+    @if ($fileType = $resource->kind->fileType())
+        <section class="panel" id="files">
+            <h2>保存した{{ $fileType->label() }}</h2>
+
+            @if ($resource->files->isEmpty())
+                <p>保存した{{ $fileType->label() }}はありません。</p>
+            @elseif ($fileType === \App\Studio\ResourceFileType::Photo)
+                <ul class="photos" id="saved-files">
+                    @foreach ($resource->files as $file)
+                        @php($fileUrl = route('studio.resources.files.show', [$resource, $file->file_id]))
+                        <li>
+                            <a href="{{ $fileUrl }}"><img src="{{ $fileUrl }}" alt="{{ $file->original_name }}" loading="lazy"></a>
+                            <p><a href="{{ $fileUrl }}">{{ $file->original_name }}</a>（{{ $file->humanSize() }}）</p>
+                        </li>
+                    @endforeach
+                </ul>
+            @else
+                <ul class="records audios" id="saved-files">
+                    @foreach ($resource->files as $file)
+                        @php($fileUrl = route('studio.resources.files.show', [$resource, $file->file_id]))
+                        <li>
+                            <audio controls preload="metadata" src="{{ $fileUrl }}"></audio>
+                            <p><a href="{{ $fileUrl }}">{{ $file->original_name }}</a>（{{ $file->humanSize() }}）</p>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+
+            <form method="post" action="{{ route('studio.resources.files.store', $resource) }}" enctype="multipart/form-data">
+                @csrf
+                <label for="files">{{ $fileType->label() }}を追加</label>
+                <input id="files" name="files[]" type="file" accept="{{ $fileType->accept() }}" multiple required
+                    @if ($errors->has('files') || $errors->has('files.*')) aria-invalid="true" aria-describedby="files-error" @endif>
+                <p class="muted">対応形式: {{ $fileType->description() }}。一度に送れるのは合計 128MB までです。保存済みのファイルはそのまま残ります。</p>
+                @if ($errors->has('files') || $errors->has('files.*'))
+                    <div class="error" id="files-error" role="alert">
+                        <p>ファイルは保存されませんでした。</p>
+                        <ul>
+                            @foreach (collect($errors->get('files'))->merge(collect($errors->get('files.*'))->flatten()) as $message)
+                                <li>{{ $message }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+                <button class="button" type="submit">保存する</button>
+            </form>
+        </section>
+    @endif
+
     @if ($resource->kind->tracksProduction())
         <section class="panel" id="progress">
             <h2>制作進捗</h2>

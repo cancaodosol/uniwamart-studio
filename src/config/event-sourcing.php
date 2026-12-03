@@ -5,6 +5,7 @@ use App\Studio\Events\PublicationInfoRecorded;
 use App\Studio\Events\RecordingWaitCleared;
 use App\Studio\Events\RecordingWaitMarked;
 use App\Studio\Events\ResourceDetailsUpdated;
+use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
 use App\Studio\Events\ResourceRegistered;
 use App\Studio\Events\StageAssigneesRecorded;
@@ -123,6 +124,7 @@ return [
         'studio_recording_wait_cleared' => RecordingWaitCleared::class,
         'studio_publication_info_recorded' => PublicationInfoRecorded::class,
         'studio_stage_assignees_recorded' => StageAssigneesRecorded::class,
+        'studio_resource_file_attached' => ResourceFileAttached::class,
     ],
 
     /*

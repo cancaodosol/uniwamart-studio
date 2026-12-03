@@ -10,6 +10,13 @@ class StudioResourceFieldsTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAsStudioManager();
+    }
+
     public function test_list_displays_the_full_saved_summary(): void
     {
         $summary = str_repeat('a', 160).'z';

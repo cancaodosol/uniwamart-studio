@@ -19,6 +19,13 @@ class StudioResourceProgressTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAsStudioManager();
+    }
+
     // Rule: 進捗管理者が制作の実態に合わせて進捗を記録できる
 
     #[DataProvider('progressOptions')]
@@ -198,7 +205,8 @@ class StudioResourceProgressTest extends TestCase
         $this->assertSame(['社内ライター 鈴木'], $this->nodeValues($detail, '//p[@id="assignees-writing"]'));
         $this->assertSame(['編集長、外部レビュアー 佐藤'], $this->nodeValues($detail, '//p[@id="assignees-review"]'));
 
-        $this->assertSame(0, User::query()->count());
+        // 依頼先は名前の記録であり、ログインできるユーザーは増えない。
+        $this->assertSame(1, User::query()->count());
 
         $this->put(route('studio.resources.assignments.update', [basename($article), 'unknown']), ['assignees' => 'x'])->assertNotFound();
         $photo = $this->register('photo');

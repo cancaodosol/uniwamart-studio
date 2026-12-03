@@ -42,4 +42,12 @@ class UserFactory extends Factory
             'email_verified_at' => null,
         ]);
     }
+
+    /** Studio の進捗管理者。 */
+    public function studioManager(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_studio_manager' => true,
+        ]);
+    }
 }

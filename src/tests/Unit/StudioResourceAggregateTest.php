@@ -7,11 +7,13 @@ use App\Studio\Events\PublicationInfoRecorded;
 use App\Studio\Events\RecordingWaitCleared;
 use App\Studio\Events\RecordingWaitMarked;
 use App\Studio\Events\ResourceDetailsUpdated;
+use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
 use App\Studio\Events\ResourceRegistered;
 use App\Studio\Events\StageAssigneesRecorded;
 use App\Studio\Exceptions\ResourceRuleViolation;
 use App\Studio\ProductionStage;
+use App\Studio\ResourceFileType;
 use App\Studio\ResourceKind;
 use App\Studio\ResourceProgress;
 use App\Studio\StudioResourceAggregate;
@@ -147,6 +149,40 @@ class StudioResourceAggregateTest extends TestCase
             ->given([new ResourceRegistered('article', null, null), new MaterialAttachedToArticle('audio-uuid')])
             ->when(fn ($r) => $r->attachMaterial('audio-uuid', ResourceKind::Audio))
             ->assertNothingRecorded();
+    }
+
+    public function test_files_are_attached_only_to_the_matching_kind_and_all_or_nothing(): void
+    {
+        $photo = fn (string $id) => [
+            'fileId' => $id, 'type' => ResourceFileType::Photo, 'disk' => 'local',
+            'path' => "studio/resources/shoot/$id.jpg", 'originalName' => "$id.jpg", 'mimeType' => 'image/jpeg', 'size' => 10,
+        ];
+
+        StudioResourceAggregate::fake()
+            ->given([
+                new ResourceRegistered('photo', 'https://example.org/photos/shoot', null),
+                new ResourceFileAttached('p0', 'photo', 'local', 'studio/resources/shoot/p0.jpg', 'p0.jpg', 'image/jpeg', 10),
+            ])
+            ->when(fn ($r) => $r->attachFiles([$photo('p1'), $photo('p2')]))
+            ->assertRecorded([
+                new ResourceFileAttached('p1', 'photo', 'local', 'studio/resources/shoot/p1.jpg', 'p1.jpg', 'image/jpeg', 10),
+                new ResourceFileAttached('p2', 'photo', 'local', 'studio/resources/shoot/p2.jpg', 'p2.jpg', 'image/jpeg', 10),
+            ]);
+
+        foreach (['audio', 'video', 'article', 'draft'] as $kind) {
+            $this->assertViolation('files', fn () => StudioResourceAggregate::fake()
+                ->given([new ResourceRegistered($kind, null, null)])
+                ->when(fn ($r) => $r->attachFiles([$photo('p1')])));
+        }
+
+        $audio = ['type' => ResourceFileType::Audio] + $photo('a1');
+        $this->assertViolation('files', fn () => StudioResourceAggregate::fake()
+            ->given([new ResourceRegistered('photo', null, null)])
+            ->when(fn ($r) => $r->attachFiles([$photo('p1'), $audio])));
+
+        $this->assertViolation('files', fn () => StudioResourceAggregate::fake()
+            ->given([new ResourceRegistered('audio', null, null)])
+            ->when(fn ($r) => $r->attachFiles([])));
     }
 
     private function assertViolation(string $field, callable $operation): void

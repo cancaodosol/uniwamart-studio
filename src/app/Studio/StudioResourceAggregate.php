@@ -7,6 +7,7 @@ use App\Studio\Events\PublicationInfoRecorded;
 use App\Studio\Events\RecordingWaitCleared;
 use App\Studio\Events\RecordingWaitMarked;
 use App\Studio\Events\ResourceDetailsUpdated;
+use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
 use App\Studio\Events\ResourceRegistered;
 use App\Studio\Events\StageAssigneesRecorded;
@@ -180,6 +181,40 @@ final class StudioResourceAggregate extends AggregateRoot
         }
 
         return $this->recordThat(new StageAssigneesRecorded($stage->value, $normalized));
+    }
+
+    /**
+     * 保存に成功したファイルをまとめて追加する。1 件でも追加できなければ 1 件も記録しない。
+     * 既存のファイルは置き換えず、記事などの参照元にはコピーしない。
+     *
+     * @param  list<array{fileId: string, type: ResourceFileType, disk: string, path: string, originalName: string, mimeType: string, size: int}>  $files
+     */
+    public function attachFiles(array $files): static
+    {
+        $kind = $this->registeredKind();
+
+        if ($files === []) {
+            throw ResourceRuleViolation::on('files', '保存するファイルを選んでください。');
+        }
+
+        if ($kind->fileType() === null) {
+            throw ResourceRuleViolation::on('files', $kind->label().'にはファイルを保存できません。');
+        }
+
+        foreach ($files as $file) {
+            if ($file['type'] !== $kind->fileType()) {
+                throw ResourceRuleViolation::on('files', $kind->label().'に保存できるのは'.$kind->fileType()->label().'のみです。');
+            }
+        }
+
+        foreach ($files as $file) {
+            $this->recordThat(new ResourceFileAttached(
+                $file['fileId'], $file['type']->value, $file['disk'], $file['path'],
+                $file['originalName'], $file['mimeType'], $file['size'],
+            ));
+        }
+
+        return $this;
     }
 
     protected function applyResourceRegistered(ResourceRegistered $event): void
