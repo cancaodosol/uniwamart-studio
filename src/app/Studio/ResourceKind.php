@@ -1,0 +1,139 @@
+<?php
+
+namespace App\Studio;
+
+enum ResourceKind: string
+{
+    case Audio = 'audio';
+    case Video = 'video';
+    case Photo = 'photo';
+    case Draft = 'draft';
+    case Article = 'article';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Audio => '音声',
+            self::Video => '動画',
+            self::Photo => '写真',
+            self::Draft => '原稿',
+            self::Article => '記事',
+        };
+    }
+
+    public function urlLabel(): ?string
+    {
+        return match ($this) {
+            self::Photo => '撮影フォルダ URL',
+            self::Draft => 'Google ドキュメントのリンク',
+            self::Article => 'ブログ編集画面 URL',
+            self::Audio, self::Video => null,
+        };
+    }
+
+    public function hasSummary(): bool
+    {
+        return $this === self::Draft;
+    }
+
+    /** @return array<string, string> */
+    public function fieldErrors(?string $url, ?string $summary): array
+    {
+        $errors = [];
+
+        if ($url !== null && ($urlError = $this->urlError($url)) !== null) {
+            $errors['url'] = $urlError;
+        }
+
+        if ($summary !== null && ! $this->hasSummary()) {
+            $errors['summary'] = '概要文を登録できるのは原稿のみです。';
+        }
+
+        return $errors;
+    }
+
+    private function urlError(string $url): ?string
+    {
+        $label = $this->urlLabel();
+        if ($label === null) {
+            return 'この種類には URL を登録できません。';
+        }
+
+        $parts = parse_url($url);
+        $host = strtolower(rtrim($parts['host'] ?? '', '.'));
+        $path = self::normalizePath($parts['path'] ?? '');
+        $googleEditor = self::googleEditorType($host, $path);
+
+        if ($this === self::Draft) {
+            return $googleEditor === 'document' ? null : 'Google ドキュメントのリンクを入力してください。';
+        }
+
+        // Photo folders and blog editors can be hosted by any service.
+        $hasDifferentPurpose = $googleEditor !== null || match ($this) {
+            self::Photo => preg_match('~^/(?:editor/?$|blog/edit/[^/]+(?:/|$))~', $path)
+                || self::isWordPressPostEditUrl($path, $parts['query'] ?? ''),
+            self::Article => ($host === 'drive.google.com' && preg_match('~^/drive/(?:u/[0-9]+/)?folders/[^/]+(?:/|$)~', $path))
+                || preg_match('~^/(?:photos/)?folders?(?:[-/][^/]+)?/?$~', $path),
+        };
+
+        return $hasDifferentPurpose ? $label.' を入力してください。' : null;
+    }
+
+    private static function normalizePath(string $path): string
+    {
+        $segments = explode('/', $path);
+        $lastIndex = array_key_last($segments);
+        $normalized = [];
+
+        foreach ($segments as $index => $segment) {
+            // Browsers treat percent-encoded dots as dot segments in HTTP(S) paths.
+            $decoded = rawurldecode($segment);
+            if ($decoded !== '.' && $decoded !== '..') {
+                $normalized[] = $segment;
+
+                continue;
+            }
+
+            // The first empty segment represents the root of the absolute path.
+            if ($decoded === '..' && count($normalized) > 1) {
+                array_pop($normalized);
+            }
+
+            if ($index === $lastIndex) {
+                $normalized[] = '';
+            }
+        }
+
+        return implode('/', $normalized);
+    }
+
+    private static function isWordPressPostEditUrl(string $path, string $query): bool
+    {
+        if (! str_ends_with($path, '/wp-admin/post.php')) {
+            return false;
+        }
+
+        $parameters = [];
+        foreach (explode('&', $query) as $pair) {
+            [$name, $value] = array_pad(explode('=', $pair, 2), 2, '');
+            $name = urldecode($name);
+
+            if ($name === 'post' || $name === 'action') {
+                $parameters[$name] = urldecode($value);
+            }
+        }
+
+        return ($parameters['action'] ?? null) === 'edit'
+            && preg_match('~\A0*[1-9][0-9]*\z~', $parameters['post'] ?? '') === 1;
+    }
+
+    private static function googleEditorType(string $host, string $path): ?string
+    {
+        if ($host !== 'docs.google.com'
+            || ! preg_match('~^/(?:a/[^/]+/)?(document|spreadsheets|presentation|forms|drawings)/(?:u/[0-9]+/)?d/[^/]+~', $path, $matches)) {
+            return null;
+        }
+
+        return $matches[1];
+    }
+}
