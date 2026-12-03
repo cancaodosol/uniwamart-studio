@@ -31,9 +31,10 @@ enum ResourceKind: string
         };
     }
 
+    /** 概要文はすべての種類に登録できる。 */
     public function hasSummary(): bool
     {
-        return $this === self::Draft || $this === self::Article;
+        return true;
     }
 
     /**
@@ -101,10 +102,6 @@ enum ResourceKind: string
 
         if ($url !== null && ($urlError = $this->urlError($url)) !== null) {
             $errors['url'] = $urlError;
-        }
-
-        if ($summary !== null && ! $this->hasSummary()) {
-            $errors['summary'] = '概要文を登録できるのは記事のみです。';
         }
 
         return $errors;

@@ -52,7 +52,7 @@ class StudioResourceController extends Controller
 
     public function show(StudioResource $resource): View
     {
-        $resource->load(['destinations', 'assignments', 'files', 'project']);
+        $resource->load(['assignments', 'files', 'project', 'visibleComments.author', 'visibleComments.editor']);
         $data = [
             'resource' => $resource,
             'media' => PublicationMedium::cases(),

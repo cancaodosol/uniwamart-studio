@@ -19,7 +19,7 @@ final class StudioProjectAggregate extends AggregateRoot
 {
     public const NAME_MAX_LENGTH = 255;
 
-    public const COMMENT_MAX_LENGTH = 5000;
+    public const COMMENT_MAX_LENGTH = CommentBody::MAX_LENGTH;
 
     private bool $created = false;
 
@@ -154,16 +154,6 @@ final class StudioProjectAggregate extends AggregateRoot
 
     private function guardBody(string $body): string
     {
-        $body = trim($body);
-
-        if ($body === '') {
-            throw ResourceRuleViolation::on('body', 'コメントを入力してください。');
-        }
-
-        if (mb_strlen($body) > self::COMMENT_MAX_LENGTH) {
-            throw ResourceRuleViolation::on('body', 'コメントは'.self::COMMENT_MAX_LENGTH.'文字以内で入力してください。');
-        }
-
-        return $body;
+        return CommentBody::guard($body);
     }
 }

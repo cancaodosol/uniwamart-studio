@@ -40,6 +40,14 @@ Route::prefix('studio/resources')->name('studio.resources.')
         Route::put('/{resource}/assignments/{stage}', [StudioResourceCommandController::class, 'recordAssignees'])->whereNumber('resource')->name('assignments.update');
         Route::post('/{resource}/files', [StudioResourceCommandController::class, 'attachFiles'])->whereNumber('resource')->name('files.store');
         Route::get('/{resource}/files/{file}', [StudioResourceFileController::class, 'show'])->whereNumber('resource')->whereUuid('file')->name('files.show');
+        Route::post('/{resource}/comments', [StudioResourceCommandController::class, 'storeComment'])->whereNumber('resource')->name('comments.store');
+        // コメントはその Resource のもので、論理削除していないものだけを対象にする。
+        Route::scopeBindings()->group(function () {
+            Route::patch('/{resource}/comments/{comment}', [StudioResourceCommandController::class, 'updateComment'])
+                ->whereNumber(['resource', 'comment'])->name('comments.update');
+            Route::delete('/{resource}/comments/{comment}', [StudioResourceCommandController::class, 'destroyComment'])
+                ->whereNumber(['resource', 'comment'])->name('comments.destroy');
+        });
     });
 
 Route::prefix('studio/projects')->name('studio.projects.')

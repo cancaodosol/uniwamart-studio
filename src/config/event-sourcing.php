@@ -10,6 +10,9 @@ use App\Studio\Events\ProjectDetailsUpdated;
 use App\Studio\Events\PublicationInfoRecorded;
 use App\Studio\Events\RecordingWaitCleared;
 use App\Studio\Events\RecordingWaitMarked;
+use App\Studio\Events\ResourceCommentDeleted;
+use App\Studio\Events\ResourceCommentEdited;
+use App\Studio\Events\ResourceCommentPosted;
 use App\Studio\Events\ResourceDetailsUpdated;
 use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
@@ -143,6 +146,9 @@ return [
         'studio_project_comment_posted' => ProjectCommentPosted::class,
         'studio_project_comment_edited' => ProjectCommentEdited::class,
         'studio_project_comment_deleted' => ProjectCommentDeleted::class,
+        'studio_resource_comment_posted' => ResourceCommentPosted::class,
+        'studio_resource_comment_edited' => ResourceCommentEdited::class,
+        'studio_resource_comment_deleted' => ResourceCommentDeleted::class,
     ],
 
     /*

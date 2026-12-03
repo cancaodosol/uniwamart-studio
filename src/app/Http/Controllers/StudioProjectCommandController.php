@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\SaveStudioProjectCommentRequest;
+use App\Http\Requests\SaveStudioCommentRequest;
 use App\Http\Requests\SaveStudioProjectRequest;
 use App\Models\StudioProject;
 use App\Models\StudioProjectComment;
@@ -29,14 +29,14 @@ class StudioProjectCommandController extends Controller
         return to_route('studio.projects.show', $project)->with('status', 'プロジェクトを保存しました。');
     }
 
-    public function storeComment(SaveStudioProjectCommentRequest $request, StudioProject $project): RedirectResponse
+    public function storeComment(SaveStudioCommentRequest $request, StudioProject $project): RedirectResponse
     {
         $this->commands->postComment($project, $request->user()->id, $request->validated('body'));
 
         return to_route('studio.projects.show', $project)->withFragment('comments');
     }
 
-    public function updateComment(SaveStudioProjectCommentRequest $request, StudioProject $project, StudioProjectComment $comment): RedirectResponse
+    public function updateComment(SaveStudioCommentRequest $request, StudioProject $project, StudioProjectComment $comment): RedirectResponse
     {
         $this->commands->editComment($project, $comment, $request->user()->id, $request->validated('body'));
 

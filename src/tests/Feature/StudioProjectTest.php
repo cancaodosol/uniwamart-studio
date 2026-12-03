@@ -195,7 +195,7 @@ class StudioProjectTest extends TestCase
         $this->post($project.'/comments', ['body' => '2 件目'])->assertSessionHasNoErrors();
 
         $detail = $this->get($project);
-        $this->assertSame(["1 件目\n2 行目", '2 件目'], $this->nodeValues($detail, '//ol[@id="project-comments"]/li/p[contains(@class, "comment-body")]', collapse: false));
+        $this->assertSame(["1 件目\n2 行目", '2 件目'], $this->nodeValues($detail, '//ol[@id="comment-list"]/li/p[contains(@class, "comment-body")]', collapse: false));
         $this->assertSame([$this->manager->name, $this->manager->name], $this->nodeValues($detail, '//span[contains(@class, "comment-author")]'));
         $this->assertDatabaseHas('studio_project_comments', ['body' => '2 件目', 'author_id' => $this->manager->id]);
     }
@@ -228,7 +228,7 @@ class StudioProjectTest extends TestCase
         $this->patch($url, ['body' => '新しい本文'])->assertRedirect($project.'#comment-'.$comment->id)->assertSessionHasNoErrors();
 
         $detail = $this->get($project);
-        $this->assertSame(['新しい本文'], $this->nodeValues($detail, '//ol[@id="project-comments"]/li/p[contains(@class, "comment-body")]'));
+        $this->assertSame(['新しい本文'], $this->nodeValues($detail, '//ol[@id="comment-list"]/li/p[contains(@class, "comment-body")]'));
         $this->assertSame(['（編集済み 2026-12-04 09:15）'], $this->nodeValues($detail, '//span[contains(@class, "comment-edited")]'));
         $this->assertSame([$this->manager->name], $this->nodeValues($detail, '//span[contains(@class, "comment-author")]'));
         $this->assertDatabaseHas('studio_project_comments', ['id' => $comment->id, 'body' => '新しい本文', 'edited_by' => $other->id]);
@@ -249,7 +249,7 @@ class StudioProjectTest extends TestCase
         $this->delete($url)->assertRedirect($project.'#comments');
 
         $detail = $this->get($project);
-        $this->assertSame(['残すコメント'], $this->nodeValues($detail, '//ol[@id="project-comments"]/li/p[contains(@class, "comment-body")]'));
+        $this->assertSame(['残すコメント'], $this->nodeValues($detail, '//ol[@id="comment-list"]/li/p[contains(@class, "comment-body")]'));
         $detail->assertDontSee('消すコメント');
         $this->assertDatabaseHas('studio_project_comments', ['id' => $deleted->id, 'body' => '消すコメント', 'deleted_by' => $other->id]);
         $this->assertNotNull(StudioProjectComment::query()->find($deleted->id)->deleted_at);

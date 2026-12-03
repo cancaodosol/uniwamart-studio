@@ -4,6 +4,7 @@ namespace App\Studio;
 
 use App\Models\StudioProject;
 use App\Models\StudioResource;
+use App\Models\StudioResourceComment;
 use App\Studio\Exceptions\ResourceRuleViolation;
 use Closure;
 use Illuminate\Http\UploadedFile;
@@ -98,13 +99,13 @@ class ResourceCommands
         $this->handle($resource->uuid, fn (StudioResourceAggregate $aggregate) => $aggregate->setWaitingForRecording($waiting));
     }
 
-    /** @param array<string, ?string> $destinations 媒体の値 => 公開先 URL（省略可） */
-    public function recordPublication(StudioResource $resource, ?string $plannedOn, ?string $publishedOn, array $destinations): void
+    public function recordPublication(StudioResource $resource, ?string $plannedOn, ?string $publishedOn, ?PublicationMedium $medium, ?string $url): void
     {
         $this->handle($resource->uuid, fn (StudioResourceAggregate $aggregate) => $aggregate->recordPublication(
             $plannedOn,
             $publishedOn,
-            $destinations,
+            $medium,
+            $url,
         ));
     }
 
@@ -173,6 +174,22 @@ class ResourceCommands
         }
 
         return count($stored);
+    }
+
+    public function postComment(StudioResource $resource, int $authorId, string $body): void
+    {
+        $commentId = (string) Str::uuid();
+        $this->handle($resource->uuid, fn (StudioResourceAggregate $aggregate) => $aggregate->postComment($commentId, $authorId, $body));
+    }
+
+    public function editComment(StudioResource $resource, StudioResourceComment $comment, int $editorId, string $body): void
+    {
+        $this->handle($resource->uuid, fn (StudioResourceAggregate $aggregate) => $aggregate->editComment($comment->comment_id, $editorId, $body));
+    }
+
+    public function deleteComment(StudioResource $resource, StudioResourceComment $comment, int $actorId): void
+    {
+        $this->handle($resource->uuid, fn (StudioResourceAggregate $aggregate) => $aggregate->deleteComment($comment->comment_id, $actorId));
     }
 
     /** 選ばれたプロジェクトの uuid。null は所属なし。存在しないプロジェクトは入力エラーにする。 */

@@ -8,11 +8,14 @@ use App\Http\Requests\RecordStudioAssigneesRequest;
 use App\Http\Requests\RecordStudioProgressRequest;
 use App\Http\Requests\RecordStudioPublicationRequest;
 use App\Http\Requests\RecordStudioRecordingWaitRequest;
+use App\Http\Requests\SaveStudioCommentRequest;
 use App\Http\Requests\SaveStudioResourceRequest;
 use App\Models\StudioResource;
+use App\Models\StudioResourceComment;
 use App\Studio\ProductionStage;
 use App\Studio\ResourceCommands;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 class StudioResourceCommandController extends Controller
 {
@@ -59,10 +62,32 @@ class StudioResourceCommandController extends Controller
             $resource,
             $request->validated('planned_on'),
             $request->validated('published_on'),
-            $request->destinations(),
+            $request->medium(),
+            $request->validated('publication_url'),
         );
 
         return to_route('studio.resources.show', $resource);
+    }
+
+    public function storeComment(SaveStudioCommentRequest $request, StudioResource $resource): RedirectResponse
+    {
+        $this->commands->postComment($resource, $request->user()->id, $request->validated('body'));
+
+        return to_route('studio.resources.show', $resource)->withFragment('comments');
+    }
+
+    public function updateComment(SaveStudioCommentRequest $request, StudioResource $resource, StudioResourceComment $comment): RedirectResponse
+    {
+        $this->commands->editComment($resource, $comment, $request->user()->id, $request->validated('body'));
+
+        return to_route('studio.resources.show', $resource)->withFragment('comment-'.$comment->id);
+    }
+
+    public function destroyComment(Request $request, StudioResource $resource, StudioResourceComment $comment): RedirectResponse
+    {
+        $this->commands->deleteComment($resource, $comment, $request->user()->id);
+
+        return to_route('studio.resources.show', $resource)->withFragment('comments')->with('status', 'コメントを削除しました。');
     }
 
     public function recordAssignees(RecordStudioAssigneesRequest $request, StudioResource $resource, ProductionStage $stage): RedirectResponse

@@ -16,6 +16,7 @@ use App\Studio\Events\ResourceRetired;
 use App\Studio\Events\StageAssigneesRecorded;
 use App\Studio\Exceptions\ResourceRuleViolation;
 use App\Studio\ProductionStage;
+use App\Studio\PublicationMedium;
 use App\Studio\ResourceFileType;
 use App\Studio\ResourceKind;
 use App\Studio\ResourceProgress;
@@ -100,20 +101,26 @@ class StudioResourceAggregateTest extends TestCase
     {
         StudioResourceAggregate::fake()
             ->given([new ResourceRegistered('audio', null, null), new ResourceProgressRecorded('editing')])
-            ->when(fn ($r) => $r->recordPublication('2026-12-24', null, ['youtube' => null, 'blog' => null]))
+            ->when(fn ($r) => $r->recordPublication('2026-12-24', null, PublicationMedium::YouTube, 'https://www.youtube.com/watch?v=a'))
             ->assertRecorded([new PublicationInfoRecorded('2026-12-24', null, [
-                ['medium' => 'blog', 'url' => null],
-                ['medium' => 'youtube', 'url' => null],
+                ['medium' => 'youtube', 'url' => 'https://www.youtube.com/watch?v=a'],
             ])])
             ->assertNotRecorded(ResourceProgressRecorded::class);
 
         $this->assertViolation('publication', fn () => StudioResourceAggregate::fake()
             ->given([new ResourceRegistered('photo', null, null)])
-            ->when(fn ($r) => $r->recordPublication('2026-12-24', null, [])));
+            ->when(fn ($r) => $r->recordPublication('2026-12-24', null, null, null)));
 
-        $this->assertViolation('destinations', fn () => StudioResourceAggregate::fake()
+        // URL だけは記録できない。公開先を複数記録していた頃のイベントは先頭の 1 件とみなし、同じ内容なら記録しない。
+        $this->assertViolation('publication_url', fn () => StudioResourceAggregate::fake()
             ->given([new ResourceRegistered('article', null, null)])
-            ->when(fn ($r) => $r->recordPublication(null, null, ['newspaper' => null])));
+            ->when(fn ($r) => $r->recordPublication(null, null, null, 'https://example.org/posts/1')));
+        StudioResourceAggregate::fake()
+            ->given([new ResourceRegistered('article', null, null), new PublicationInfoRecorded(null, null, [
+                ['medium' => 'blog', 'url' => null], ['medium' => 'youtube', 'url' => null],
+            ])])
+            ->when(fn ($r) => $r->recordPublication(null, null, PublicationMedium::Blog, null))
+            ->assertNothingRecorded();
     }
 
     public function test_stage_assignees_replace_only_the_given_stage_for_any_kind(): void

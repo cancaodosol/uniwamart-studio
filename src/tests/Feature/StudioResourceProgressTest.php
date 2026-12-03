@@ -107,7 +107,7 @@ class StudioResourceProgressTest extends TestCase
             $detail = $this->get($resource)->assertOk();
             $this->assertSame('素材として完了', $this->currentProgress($resource));
             $this->assertSame(['未登録'], $this->nodeValues($detail, '//dd[@id="planned-on"]'));
-            $this->assertDatabaseCount('studio_resource_destinations', 0);
+            $this->assertDatabaseHas('studio_resources', ['id' => basename($resource), 'publication_medium' => null]);
         }
     }
 
@@ -120,12 +120,13 @@ class StudioResourceProgressTest extends TestCase
 
         $this->put($resource.'/publication', [
             'planned_on' => '2026-12-24',
-            'destinations' => ['blog' => ['selected' => '1', 'url' => '']],
+            'publication_medium' => 'blog',
+            'publication_url' => '',
         ])->assertRedirect($resource)->assertSessionHasNoErrors();
 
         $detail = $this->get($resource)->assertOk();
         $this->assertSame(['2026-12-24'], $this->nodeValues($detail, '//dd[@id="planned-on"]'));
-        $this->assertSame(['ブログ'], $this->nodeValues($detail, '//ul[@id="destinations"]/li'));
+        $this->assertSame(['ブログ'], $this->nodeValues($detail, '//dd[@id="publication-destination"]'));
         $this->assertNotSame('公開予約済み', $this->currentProgress($resource));
 
         $this->put($resource.'/progress', ['progress' => 'scheduled'])->assertSessionHasNoErrors();
@@ -141,42 +142,45 @@ class StudioResourceProgressTest extends TestCase
     public function test_publishing_without_a_reservation_keeps_both_dates_and_the_destination(): void
     {
         $article = $this->register('article', ['progress' => 'review_ok']);
-        $this->put($article.'/publication', ['planned_on' => '2026-12-24', 'destinations' => ['blog' => ['selected' => '1']]]);
+        $this->put($article.'/publication', ['planned_on' => '2026-12-24', 'publication_medium' => 'blog']);
 
         $this->put($article.'/progress', ['progress' => 'published'])->assertSessionHasNoErrors();
         $this->put($article.'/publication', [
             'planned_on' => '2026-12-24',
             'published_on' => '2026-12-26',
-            'destinations' => [
-                'blog' => ['selected' => '1', 'url' => 'https://example.org/blog/posts/1'],
-                'youtube' => ['selected' => '1', 'url' => 'https://www.youtube.com/watch?v=abc'],
-            ],
+            'publication_medium' => 'youtube',
+            'publication_url' => 'https://www.youtube.com/watch?v=abc',
         ])->assertSessionHasNoErrors();
 
         $detail = $this->get($article)->assertOk();
         $this->assertSame('公開済み', $this->currentProgress($article));
         $this->assertSame(['2026-12-24'], $this->nodeValues($detail, '//dd[@id="planned-on"]'));
         $this->assertSame(['2026-12-26'], $this->nodeValues($detail, '//dd[@id="published-on"]'));
-        $this->assertSame(
-            ['https://example.org/blog/posts/1', 'https://www.youtube.com/watch?v=abc'],
-            $this->nodeValues($detail, '//ul[@id="destinations"]/li/a/@href'),
-        );
-        // 予定日・予約状況・実績日は媒体別に持たない。
-        $this->assertSame(['id', 'resource_id', 'medium', 'url', 'position'], DB::getSchemaBuilder()->getColumnListing('studio_resource_destinations'));
+        // 公開先は 1 つで、保存し直すと置き換わる。
+        $this->assertSame(['YouTube'], $this->nodeValues($detail, '//span[@id="publication-medium"]'));
+        $this->assertSame(['https://www.youtube.com/watch?v=abc'], $this->nodeValues($detail, '//a[@id="publication-url"]/@href'));
+        $this->assertSame(['YouTube', 'Podcast'], array_slice($this->nodeValues($detail, '//select[@name="publication_medium"]/option'), 2, 2));
+        $this->assertSame(['youtube'], $this->nodeValues($detail, '//select[@name="publication_medium"]/option[@selected]/@value'));
+
+        // 公開先を外すと URL も消える。
+        $this->put($article.'/publication', ['planned_on' => '2026-12-24', 'published_on' => '2026-12-26', 'publication_medium' => ''])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('studio_resources', ['id' => basename($article), 'publication_medium' => null, 'publication_url' => null]);
+        $this->assertSame(['未登録'], $this->nodeValues($this->get($article), '//dd[@id="publication-destination"]'));
     }
 
     public function test_invalid_publication_input_keeps_the_saved_values(): void
     {
         $article = $this->register('article');
-        $this->put($article.'/publication', ['planned_on' => '2026-12-24', 'destinations' => ['blog' => ['selected' => '1']]]);
+        $this->put($article.'/publication', ['planned_on' => '2026-12-24', 'publication_medium' => 'blog']);
 
         foreach ([
-            ['planned_on' => '12/24'],
-            ['destinations' => ['newspaper' => ['selected' => '1']]],
-            ['destinations' => ['blog' => ['selected' => '1', 'url' => 'javascript:alert(1)']]],
-            ['destinations' => ['youtube' => ['url' => 'https://www.youtube.com/watch?v=abc']]],
-        ] as $input) {
-            $this->putJson($article.'/publication', $input)->assertUnprocessable();
+            [['planned_on' => '12/24'], 'planned_on'],
+            [['publication_medium' => 'newspaper'], 'publication_medium'],
+            [['publication_medium' => 'blog', 'publication_url' => 'javascript:alert(1)'], 'publication_url'],
+            [['publication_url' => 'https://www.youtube.com/watch?v=abc'], 'publication_url'],
+        ] as [$input, $field]) {
+            $this->putJson($article.'/publication', $input)->assertUnprocessable()->assertJsonValidationErrors($field);
         }
 
         $this->putJson($this->register('photo').'/publication', ['planned_on' => '2026-12-24'])
@@ -184,7 +188,7 @@ class StudioResourceProgressTest extends TestCase
 
         $detail = $this->get($article);
         $this->assertSame(['2026-12-24'], $this->nodeValues($detail, '//dd[@id="planned-on"]'));
-        $this->assertSame(['ブログ'], $this->nodeValues($detail, '//ul[@id="destinations"]/li'));
+        $this->assertSame(['ブログ'], $this->nodeValues($detail, '//dd[@id="publication-destination"]'));
     }
 
     // Rule: 依頼先を工程ごとに記録できる
@@ -222,7 +226,7 @@ class StudioResourceProgressTest extends TestCase
         $article = $this->register('article', ['url' => 'https://example.org/blog/edit/1', 'progress' => 'draft']);
         $this->post($article.'/materials', ['material_id' => basename($audio)]);
         $this->put($article.'/recording-wait', ['waiting' => '1']);
-        $this->put($article.'/publication', ['planned_on' => '2026-12-24', 'destinations' => ['blog' => ['selected' => '1']]]);
+        $this->put($article.'/publication', ['planned_on' => '2026-12-24', 'publication_medium' => 'blog']);
         $this->put($article.'/assignments/writing', ['assignees' => '外部ライター']);
         $this->patch($article, ['url' => 'https://example.org/blog/edit/2']);
 
@@ -273,7 +277,7 @@ class StudioResourceProgressTest extends TestCase
 
     private function readModelSnapshot(): array
     {
-        return collect(['studio_resources', 'studio_article_materials', 'studio_resource_destinations', 'studio_resource_assignments'])
+        return collect(['studio_resources', 'studio_article_materials', 'studio_resource_assignments', 'studio_resource_comments'])
             ->mapWithKeys(fn (string $table) => [$table => DB::table($table)->get()->map(fn ($row) => (array) $row)->all()])
             ->all();
     }

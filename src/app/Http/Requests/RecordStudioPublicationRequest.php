@@ -4,37 +4,19 @@ namespace App\Http\Requests;
 
 use App\Studio\PublicationMedium;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Validator;
+use Illuminate\Validation\Rule;
 
-/**
- * 公開予定日・公開実績日と、媒体ごとの「公開先にする」選択と任意の URL を受け取る。
- * destinations[媒体][selected] が付いた媒体だけを公開先として記録する。
- */
+/** 公開予定日・公開実績日と、公開先 1 つ（媒体と任意の URL）を受け取る。媒体を選ばずに URL だけは記録できない。 */
 class RecordStudioPublicationRequest extends FormRequest
 {
     public function rules(): array
     {
-        $media = array_column(PublicationMedium::cases(), 'value');
-
         return [
             'planned_on' => ['nullable', 'date_format:Y-m-d'],
             'published_on' => ['nullable', 'date_format:Y-m-d'],
-            'destinations' => ['nullable', 'array:'.implode(',', $media)],
-            'destinations.*' => ['array:selected,url'],
-            'destinations.*.selected' => ['nullable', 'boolean'],
-            'destinations.*.url' => ['nullable', 'string', 'url:http,https'],
+            'publication_medium' => ['nullable', Rule::enum(PublicationMedium::class)],
+            'publication_url' => ['nullable', 'string', 'url:http,https', 'prohibited_if:publication_medium,null'],
         ];
-    }
-
-    public function after(): array
-    {
-        return [function (Validator $validator) {
-            foreach ((array) $this->input('destinations', []) as $medium => $destination) {
-                if (is_array($destination) && ! $this->boolean("destinations.$medium.selected") && filled($destination['url'] ?? null)) {
-                    $validator->errors()->add("destinations.$medium.url", '公開先 URL を入力した媒体は公開先として選んでください。');
-                }
-            }
-        }];
     }
 
     public function messages(): array
@@ -42,24 +24,15 @@ class RecordStudioPublicationRequest extends FormRequest
         return [
             'planned_on.date_format' => '公開予定日は日付で入力してください。',
             'published_on.date_format' => '公開日は日付で入力してください。',
-            'destinations.array' => '選択できる公開先の媒体を指定してください。',
-            'destinations.*.array' => '選択できる公開先の媒体を指定してください。',
-            'destinations.*.url.string' => '公開先 URL を入力してください。',
-            'destinations.*.url.url' => 'http または https で始まる公開先 URL を入力してください。',
+            'publication_medium.enum' => '選択できる公開先を指定してください。',
+            'publication_url.string' => '公開先 URL を入力してください。',
+            'publication_url.url' => 'http または https で始まる公開先 URL を入力してください。',
+            'publication_url.prohibited_if' => '公開先 URL を入力したときは、公開先を選んでください。',
         ];
     }
 
-    /** @return array<string, ?string> 媒体の値 => 公開先 URL */
-    public function destinations(): array
+    public function medium(): ?PublicationMedium
     {
-        $destinations = [];
-
-        foreach ($this->validated('destinations') ?? [] as $medium => $destination) {
-            if (filter_var($destination['selected'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
-                $destinations[$medium] = $destination['url'] ?? null;
-            }
-        }
-
-        return $destinations;
+        return PublicationMedium::tryFrom((string) $this->validated('publication_medium'));
     }
 }

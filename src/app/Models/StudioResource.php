@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Projections\IntegerKeyProjection;
+use App\Studio\PublicationMedium;
 use App\Studio\ResourceKind;
 use App\Studio\ResourceProgress;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,7 +15,7 @@ class StudioResource extends IntegerKeyProjection
 {
     protected $fillable = [
         'uuid', 'kind', 'project_id', 'name', 'url', 'manuscript_url', 'summary', 'progress', 'waiting_for_recording',
-        'planned_on', 'published_on', 'created_at', 'updated_at',
+        'planned_on', 'published_on', 'publication_medium', 'publication_url', 'created_at', 'updated_at',
     ];
 
     protected function casts(): array
@@ -25,6 +26,7 @@ class StudioResource extends IntegerKeyProjection
             'waiting_for_recording' => 'boolean',
             'planned_on' => 'date',
             'published_on' => 'date',
+            'publication_medium' => PublicationMedium::class,
         ];
     }
 
@@ -46,9 +48,16 @@ class StudioResource extends IntegerKeyProjection
         return $this->belongsToMany(self::class, 'studio_article_materials', 'article_id', 'material_id');
     }
 
-    public function destinations(): HasMany
+    /** 論理削除していないコメント。コメントのルートもこれで引くため、削除済みや他の Resource のコメントは 404 になる。 */
+    public function comments(): HasMany
     {
-        return $this->hasMany(StudioResourceDestination::class, 'resource_id')->orderBy('position');
+        return $this->hasMany(StudioResourceComment::class, 'resource_id')->whereNull('deleted_at');
+    }
+
+    /** 画面に出すコメント。古い順に並べる。 */
+    public function visibleComments(): HasMany
+    {
+        return $this->comments()->orderBy('id');
     }
 
     public function files(): HasMany

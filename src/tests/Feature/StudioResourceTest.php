@@ -156,8 +156,8 @@ class StudioResourceTest extends TestCase
 
         $this->from($edit)->patch($photo, ['kind' => 'draft', 'url' => 'https://example.org/photos/folder-b'])
             ->assertRedirect($edit)->assertSessionHasErrors('kind');
-        $this->from($edit)->patch($photo, ['summary' => '適用外の概要', 'url' => 'https://example.org/photos/folder-c'])
-            ->assertRedirect($edit)->assertSessionHasErrors('summary');
+        $this->from($edit)->patch($photo, ['summary' => '概要', 'url' => 'https://example.org/blog/edit/1'])
+            ->assertRedirect($edit)->assertSessionHasErrors('url');
 
         $this->assertDatabaseHas('studio_resources', [
             'id' => basename($photo), 'kind' => 'photo', 'url' => $folder, 'summary' => null,

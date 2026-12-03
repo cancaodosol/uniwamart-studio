@@ -7,6 +7,9 @@ use App\Studio\Events\MaterialAttachedToArticle;
 use App\Studio\Events\PublicationInfoRecorded;
 use App\Studio\Events\RecordingWaitCleared;
 use App\Studio\Events\RecordingWaitMarked;
+use App\Studio\Events\ResourceCommentDeleted;
+use App\Studio\Events\ResourceCommentEdited;
+use App\Studio\Events\ResourceCommentPosted;
 use App\Studio\Events\ResourceDetailsUpdated;
 use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
@@ -42,6 +45,9 @@ final class StudioResourceAggregate extends AggregateRoot
     private bool $retired = false;
 
     private ?string $projectUuid = null;
+
+    /** @var array<string, array{body: string, deleted: bool}> コメント id => 本文と削除済みか */
+    private array $comments = [];
 
     private ?ResourceProgress $progress = null;
 
@@ -222,33 +228,60 @@ final class StudioResourceAggregate extends AggregateRoot
 
     /**
      * 予定日・実績日・公開先を Resource 単位でまとめて置き換える。進捗は変えない。
-     *
-     * @param  array<string, ?string>  $destinations  媒体の値 => 公開先 URL（省略可）
+     * 公開先は 1 つ（媒体と任意の URL）。URL だけを記録することはできない。
+     * イベントの形（公開先のリスト）は変えず、0 件か 1 件に限る。
      */
-    public function recordPublication(?string $plannedOn, ?string $publishedOn, array $destinations): static
+    public function recordPublication(?string $plannedOn, ?string $publishedOn, ?PublicationMedium $medium, ?string $url): static
     {
         if (! $this->registeredKind()->tracksProduction()) {
             throw ResourceRuleViolation::on('publication', '公開情報を記録できるのは音声・動画・記事のみです。');
         }
 
-        $normalized = [];
-        foreach (PublicationMedium::cases() as $medium) {
-            if (array_key_exists($medium->value, $destinations)) {
-                $normalized[] = ['medium' => $medium->value, 'url' => $destinations[$medium->value]];
-            }
+        if ($medium === null && $url !== null) {
+            throw ResourceRuleViolation::on('publication_url', '公開先 URL を入力したときは、公開先を選んでください。');
         }
 
-        if (count($normalized) !== count($destinations)) {
-            throw ResourceRuleViolation::on('destinations', '選択できる公開先の媒体を指定してください。');
-        }
-
-        $publication = ['plannedOn' => $plannedOn, 'publishedOn' => $publishedOn, 'destinations' => $normalized];
+        $destinations = $medium === null ? [] : [['medium' => $medium->value, 'url' => $url]];
+        $publication = ['plannedOn' => $plannedOn, 'publishedOn' => $publishedOn, 'destinations' => $destinations];
 
         if ($publication === $this->publication) {
             return $this;
         }
 
-        return $this->recordThat(new PublicationInfoRecorded($plannedOn, $publishedOn, $normalized));
+        return $this->recordThat(new PublicationInfoRecorded($plannedOn, $publishedOn, $destinations));
+    }
+
+    /** コメントを投稿する。進捗管理者なら誰でも投稿・編集・削除でき、誰が行ったかを残す。 */
+    public function postComment(string $commentId, int $authorId, string $body): static
+    {
+        $this->registeredKind();
+
+        if (isset($this->comments[$commentId])) {
+            throw ResourceRuleViolation::on('comment', 'このコメントは投稿済みです。');
+        }
+
+        return $this->recordThat(new ResourceCommentPosted($commentId, $authorId, CommentBody::guard($body)));
+    }
+
+    /** 本文が変わらなければ記録しない。削除済みのコメントは編集できない。 */
+    public function editComment(string $commentId, int $editorId, string $body): static
+    {
+        $current = $this->visibleCommentBody($commentId);
+        $body = CommentBody::guard($body);
+
+        if ($body === $current) {
+            return $this;
+        }
+
+        return $this->recordThat(new ResourceCommentEdited($commentId, $body, $editorId));
+    }
+
+    /** 論理削除。削除したコメントは編集も再削除もできない。 */
+    public function deleteComment(string $commentId, int $actorId): static
+    {
+        $this->visibleCommentBody($commentId);
+
+        return $this->recordThat(new ResourceCommentDeleted($commentId, $actorId));
     }
 
     /**
@@ -379,11 +412,27 @@ final class StudioResourceAggregate extends AggregateRoot
 
     protected function applyPublicationInfoRecorded(PublicationInfoRecorded $event): void
     {
+        // 公開先を複数記録していた頃のイベントは、先頭の 1 件を公開先とみなす。
         $this->publication = [
             'plannedOn' => $event->plannedOn,
             'publishedOn' => $event->publishedOn,
-            'destinations' => $event->destinations,
+            'destinations' => array_slice($event->destinations, 0, 1),
         ];
+    }
+
+    protected function applyResourceCommentPosted(ResourceCommentPosted $event): void
+    {
+        $this->comments[$event->commentId] = ['body' => $event->body, 'deleted' => false];
+    }
+
+    protected function applyResourceCommentEdited(ResourceCommentEdited $event): void
+    {
+        $this->comments[$event->commentId]['body'] = $event->body;
+    }
+
+    protected function applyResourceCommentDeleted(ResourceCommentDeleted $event): void
+    {
+        $this->comments[$event->commentId]['deleted'] = true;
     }
 
     protected function applyStageAssigneesRecorded(StageAssigneesRecorded $event): void
@@ -398,6 +447,18 @@ final class StudioResourceAggregate extends AggregateRoot
         }
 
         return $this->kind ?? throw ResourceRuleViolation::on('resource', 'Resource が登録されていません。');
+    }
+
+    private function visibleCommentBody(string $commentId): string
+    {
+        $this->registeredKind();
+        $comment = $this->comments[$commentId] ?? null;
+
+        if ($comment === null || $comment['deleted']) {
+            throw ResourceRuleViolation::on('comment', 'このコメントは見つかりません。削除済みの可能性があります。');
+        }
+
+        return $comment['body'];
     }
 
     private function guardManuscriptUrl(ResourceKind $kind): void

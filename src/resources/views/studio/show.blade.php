@@ -3,8 +3,7 @@
 @section('title', $resource->displayName())
 
 @php
-    $publicationHasErrors = $errors->has('planned_on') || $errors->has('published_on')
-        || $errors->has('destinations') || $errors->has('destinations.*');
+    $publicationHasErrors = $errors->hasAny(['planned_on', 'published_on', 'publication_medium', 'publication_url', 'publication']);
 @endphp
 
 @section('content')
@@ -54,13 +53,12 @@
                         @endif
                     </section>
                 @endif
-                @if ($resource->kind->hasSummary())
-                    <section>
-                        <h2 class="studio-section-title">概要文</h2>
-                        <p class="whitespace-pre-wrap break-words leading-relaxed {{ $resource->summary === null ? 'text-gray-400' : '' }}">{{ $resource->summary ?? '未登録' }}</p>
-                    </section>
-                @endif
             @endif
+
+            <section>
+                <h2 class="studio-section-title">概要文</h2>
+                <p id="resource-summary" class="whitespace-pre-wrap break-words leading-relaxed {{ $resource->summary === null ? 'text-gray-400' : '' }}">{{ $resource->summary ?? '未登録' }}</p>
+            </section>
 
             @if ($fileType = $resource->kind->fileType())
                 <section id="files">
@@ -194,6 +192,12 @@
                     @endforeach
                 </div>
             </section>
+
+            @include('studio.comments', [
+                'comments' => $resource->visibleComments,
+                'storeUrl' => route('studio.resources.comments.store', $resource),
+                'commentUrl' => fn ($comment) => route('studio.resources.comments.update', [$resource, $comment]),
+            ])
         </div>
 
         {{-- 右の属性欄 --}}
@@ -266,7 +270,6 @@
             </dl>
 
             @if ($resource->kind->tracksProduction())
-                @php($savedDestinations = $resource->destinations->keyBy(fn ($destination) => $destination->medium->value))
                 <section class="mt-6 border-t border-gray-200 pt-5" id="publication">
                     <h2 class="studio-section-title mb-3">公開情報</h2>
                     <dl class="space-y-3">
@@ -280,20 +283,14 @@
                         </div>
                         <div class="grid grid-cols-[6rem_1fr] gap-2">
                             <dt class="text-gray-500">公開先</dt>
-                            <dd class="min-w-0">
-                                @if ($resource->destinations->isEmpty())
+                            <dd class="min-w-0" id="publication-destination">
+                                @if ($resource->publication_medium === null)
                                     <span class="text-gray-400">未登録</span>
                                 @else
-                                    <ul class="space-y-1" id="destinations">
-                                        @foreach ($resource->destinations as $destination)
-                                            <li>
-                                                {{ $destination->medium->label() }}
-                                                @if ($destination->url !== null)
-                                                    <a class="studio-link block truncate text-xs" href="{{ $destination->url }}">{{ $destination->url }}</a>
-                                                @endif
-                                            </li>
-                                        @endforeach
-                                    </ul>
+                                    <span id="publication-medium">{{ $resource->publication_medium->label() }}</span>
+                                    @if ($resource->publication_url !== null)
+                                        <a class="studio-link block truncate text-xs" id="publication-url" href="{{ $resource->publication_url }}">{{ $resource->publication_url }}</a>
+                                    @endif
                                 @endif
                             </dd>
                         </div>
@@ -324,28 +321,28 @@
                                     <p class="studio-error" id="published_on-error" role="alert">{{ $message }}</p>
                                 @enderror
                             </div>
-                            <fieldset class="space-y-1.5">
-                                <legend class="studio-label">公開先と URL（任意）</legend>
-                                @error('destinations')
-                                    <p class="studio-error" role="alert">{{ $message }}</p>
+                            <div>
+                                <label for="publication_medium" class="studio-label">公開先</label>
+                                <select id="publication_medium" name="publication_medium" class="studio-input mt-0.5"
+                                    @error('publication_medium') aria-invalid="true" aria-describedby="publication_medium-error" @enderror>
+                                    <option value="">未選択</option>
+                                    @foreach ($media as $medium)
+                                        <option value="{{ $medium->value }}" @selected(old('publication_medium', $resource->publication_medium?->value) === $medium->value)>{{ $medium->label() }}</option>
+                                    @endforeach
+                                </select>
+                                @error('publication_medium')
+                                    <p class="studio-error" id="publication_medium-error" role="alert">{{ $message }}</p>
                                 @enderror
-                                @foreach ($media as $medium)
-                                    @php($saved = $savedDestinations->get($medium->value))
-                                    <label class="flex items-center gap-2">
-                                        <input type="checkbox" name="destinations[{{ $medium->value }}][selected]" value="1" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                                            @checked(old("destinations.{$medium->value}.selected", $saved !== null))>
-                                        {{ $medium->label() }}
-                                    </label>
-                                    <label for="destination-{{ $medium->value }}-url" class="sr-only">{{ $medium->label() }} の公開先 URL（任意）</label>
-                                    <input id="destination-{{ $medium->value }}-url" name="destinations[{{ $medium->value }}][url]" type="url"
-                                        placeholder="{{ $medium->label() }} の URL（任意）" class="studio-input py-1 text-xs"
-                                        value="{{ old("destinations.{$medium->value}.url", $saved?->url) }}"
-                                        @error("destinations.{$medium->value}.url") aria-invalid="true" aria-describedby="destination-{{ $medium->value }}-error" @enderror>
-                                    @error("destinations.{$medium->value}.url")
-                                        <p class="studio-error" id="destination-{{ $medium->value }}-error" role="alert">{{ $message }}</p>
-                                    @enderror
-                                @endforeach
-                            </fieldset>
+                            </div>
+                            <div>
+                                <label for="publication_url" class="studio-label">公開先 URL（任意）</label>
+                                <input id="publication_url" name="publication_url" type="url" class="studio-input mt-0.5" placeholder="https://"
+                                    value="{{ old('publication_url', $resource->publication_url) }}"
+                                    @error('publication_url') aria-invalid="true" aria-describedby="publication_url-error" @enderror>
+                                @error('publication_url')
+                                    <p class="studio-error" id="publication_url-error" role="alert">{{ $message }}</p>
+                                @enderror
+                            </div>
                             <p class="studio-help">予定日を保存しても進捗は変わりません。予約・公開は各公開先で行い、結果を進捗に記録してください。</p>
                             <button class="studio-button-primary" type="submit">公開情報を保存する</button>
                         </form>
