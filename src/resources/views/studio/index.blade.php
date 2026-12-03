@@ -4,9 +4,15 @@
 
 @php
     $heading = $filter === null ? 'すべての Resource' : \App\Studio\ResourceList::filterLabel($filter);
+    $projectLabel = match (true) {
+        $project === null => null,
+        $project === \App\Studio\ResourceList::NO_PROJECT => 'プロジェクトなし',
+        default => $projects->firstWhere('id', (int) $project)?->name,
+    };
     $columns = [
         'name' => ['名前', 'py-2 pl-6 pr-3'],
         'kind' => ['種類', 'w-20 px-3'],
+        'project' => ['プロジェクト', 'hidden w-40 px-3 lg:table-cell'],
         'progress' => ['進捗', 'w-36 px-3'],
         'planned_on' => ['公開予定日', 'hidden w-28 px-3 sm:table-cell'],
         'waiting' => ['収録待ち', 'hidden w-24 px-3 md:table-cell'],
@@ -18,12 +24,33 @@
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-white px-6 py-3">
         <h1 class="text-base font-semibold text-gray-900">
             {{ $heading }}
+            @if ($projectLabel !== null)
+                <span class="font-normal text-gray-600" id="project-filter-label">／ {{ $projectLabel }}</span>
+            @endif
             @if ($search !== '')
                 <span class="font-normal text-gray-600">:「{{ $search }}」の検索結果</span>
             @endif
             <span class="ml-1 font-normal text-gray-500">{{ $resources->total() }} 件</span>
         </h1>
-        <div class="flex items-center gap-4 text-xs text-gray-500">
+        <div class="flex flex-wrap items-center gap-4 text-xs text-gray-500">
+            {{-- プロジェクトでの絞り込み。サイドバーの絞り込み・検索・並べ替えはそのまま保つ。 --}}
+            <form method="get" action="{{ route('studio.resources.index') }}" class="flex items-center gap-1.5">
+                @foreach (['filter' => $filter, 'q' => $search !== '' ? $search : null, 'sort' => request('sort'), 'direction' => request('direction')] as $key => $value)
+                    @if (is_string($value) && $value !== '')
+                        <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                    @endif
+                @endforeach
+                <label for="project-filter">プロジェクト</label>
+                <select id="project-filter" name="project" onchange="this.form.requestSubmit()"
+                    class="h-7 rounded-md border-gray-300 py-0 pl-2 pr-7 text-xs text-gray-700 focus:border-blue-500 focus:ring-blue-500">
+                    <option value="">すべて</option>
+                    <option value="{{ \App\Studio\ResourceList::NO_PROJECT }}" @selected($project === \App\Studio\ResourceList::NO_PROJECT)>プロジェクトなし</option>
+                    @foreach ($projects as $option)
+                        <option value="{{ $option->id }}" @selected($project === (string) $option->id)>{{ $option->name }}</option>
+                    @endforeach
+                </select>
+                <noscript><button type="submit" class="studio-button px-2 py-0.5 text-xs">絞り込む</button></noscript>
+            </form>
             @if ($search !== '')
                 <a class="studio-link" href="{{ route('studio.resources.index', $filter === null ? [] : ['filter' => $filter]) }}">検索を解除</a>
             @endif
@@ -73,6 +100,11 @@
                                 class="after:absolute after:inset-0 group-hover:text-blue-700 {{ $resource->name === null ? 'text-gray-400' : 'text-gray-900' }}">{{ $resource->name ?? '名前未設定' }}</a>
                         </td>
                         <td class="px-3 text-gray-600">{{ $resource->kind->label() }}</td>
+                        <td class="relative z-[1] hidden truncate px-3 lg:table-cell">
+                            @if ($resource->project)
+                                <a href="{{ route('studio.projects.show', $resource->project) }}" class="text-gray-600 hover:text-blue-700 hover:underline">{{ $resource->project->name }}</a>
+                            @endif
+                        </td>
                         <td class="px-3">
                             @if ($resource->progress !== null)
                                 @include('studio.progress-badge', ['progress' => $resource->progress])

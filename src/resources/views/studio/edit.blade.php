@@ -18,10 +18,11 @@
             <p class="studio-error" role="alert">{{ $message }}</p>
         @enderror
 
-        <form method="post" action="{{ route('studio.resources.update', $resource) }}" class="studio-card mt-5 space-y-4 p-5">
+        <form method="post" action="{{ route('studio.resources.update', $resource) }}" class="studio-card mt-5 flex flex-col gap-4 p-5">
             @csrf
             @method('PATCH')
             @include('studio.name-field', ['name' => old('name', $resource->name)])
+            @include('studio.project-field', ['selected' => old('project_id', $resource->project_id)])
             @include('studio.fields', [
                 'kind' => $resource->kind,
                 'url' => old('url', $resource->url),

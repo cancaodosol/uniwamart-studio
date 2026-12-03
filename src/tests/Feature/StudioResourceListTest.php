@@ -22,7 +22,7 @@ class StudioResourceListTest extends TestCase
         $this->actingAsStudioManager();
     }
 
-    public function test_each_row_shows_name_kind_progress_planned_date_and_recording_wait(): void
+    public function test_each_row_shows_name_kind_project_progress_planned_date_and_recording_wait(): void
     {
         $article = $this->register('article', '冬の特集', ['progress' => 'editing']);
         $this->put($article.'/recording-wait', ['waiting' => '1']);
@@ -32,9 +32,10 @@ class StudioResourceListTest extends TestCase
 
         $this->assertSame('冬の特集', $row[0]);
         $this->assertSame('記事', $row[1]);
-        $this->assertStringStartsWith('編集中', $row[2]);
-        $this->assertSame('2026-12-20', $row[3]);
-        $this->assertSame('収録待ち', $row[4]);
+        $this->assertSame('', $row[2]);
+        $this->assertStringStartsWith('編集中', $row[3]);
+        $this->assertSame('2026-12-20', $row[4]);
+        $this->assertSame('収録待ち', $row[5]);
     }
 
     public function test_the_list_is_newest_first_and_can_be_sorted_by_each_column(): void

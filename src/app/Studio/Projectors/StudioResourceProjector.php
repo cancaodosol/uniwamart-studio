@@ -2,6 +2,7 @@
 
 namespace App\Studio\Projectors;
 
+use App\Models\StudioProject;
 use App\Models\StudioResource;
 use App\Models\StudioResourceAssignment;
 use App\Models\StudioResourceDestination;
@@ -14,6 +15,7 @@ use App\Studio\Events\RecordingWaitMarked;
 use App\Studio\Events\ResourceDetailsUpdated;
 use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
+use App\Studio\Events\ResourceProjectChanged;
 use App\Studio\Events\ResourceRegistered;
 use App\Studio\Events\ResourceRenamed;
 use App\Studio\Events\ResourceRetired;
@@ -50,6 +52,15 @@ class StudioResourceProjector extends Projector
     public function onResourceDetailsUpdated(ResourceDetailsUpdated $event): void
     {
         $this->update($event, ['url' => $event->url, 'summary' => $event->summary]);
+    }
+
+    public function onResourceProjectChanged(ResourceProjectChanged $event): void
+    {
+        $this->update($event, [
+            'project_id' => $event->projectUuid === null
+                ? null
+                : StudioProject::query()->where('uuid', $event->projectUuid)->value('id'),
+        ]);
     }
 
     public function onArticleManuscriptUrlRecorded(ArticleManuscriptUrlRecorded $event): void

@@ -22,14 +22,15 @@
             <p class="mt-4 text-gray-600">登録する種類を選んでください。</p>
             <ul class="studio-card mt-3 divide-y divide-gray-100">
                 @foreach ($kinds as $option)
-                    <li><a href="{{ route('studio.resources.create', $option) }}" class="block px-4 py-2.5 text-gray-900 hover:bg-gray-50 hover:text-blue-700">{{ $option->label() }}</a></li>
+                    <li><a href="{{ route('studio.resources.create', array_filter(['kind' => $option, 'project' => request('project')])) }}" class="block px-4 py-2.5 text-gray-900 hover:bg-gray-50 hover:text-blue-700">{{ $option->label() }}</a></li>
                 @endforeach
             </ul>
         @else
-            <form method="post" action="{{ route('studio.resources.store') }}" class="studio-card mt-5 space-y-4 p-5">
+            <form method="post" action="{{ route('studio.resources.store') }}" class="studio-card mt-5 flex flex-col gap-4 p-5">
                 @csrf
                 <input type="hidden" name="kind" value="{{ $kind->value }}">
                 @include('studio.name-field', ['name' => old('name')])
+                @include('studio.project-field', ['selected' => old('project_id', request('project'))])
                 @include('studio.fields', ['url' => old('url'), 'manuscriptUrl' => old('manuscript_url'), 'summary' => old('summary')])
                 @if ($kind->tracksProduction())
                     <div>

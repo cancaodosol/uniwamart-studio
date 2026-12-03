@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\StudioProject;
 use App\Models\StudioResource;
 use App\Studio\ProductionStage;
 use App\Studio\PublicationMedium;
@@ -9,6 +10,7 @@ use App\Studio\ResourceKind;
 use App\Studio\ResourceList;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 class StudioResourceController extends Controller
 {
@@ -22,8 +24,17 @@ class StudioResourceController extends Controller
             ? $request->query('direction')
             : ($sort === 'updated_at' ? 'desc' : 'asc');
 
+        // プロジェクトは id か「なし」で絞り込む。存在しない値は絞り込まない。
+        $projects = $this->projectOptions();
+        $project = $request->query('project');
+        $project = $project === ResourceList::NO_PROJECT || (is_string($project) && ctype_digit($project) && $projects->contains('id', (int) $project))
+            ? $project
+            : null;
+
         return view('studio.index', [
-            'resources' => ResourceList::query($filter, $search, $sort, $direction)->paginate(30)->withQueryString(),
+            'resources' => ResourceList::query($filter, $search, $sort, $direction, $project)->paginate(30)->withQueryString(),
+            'projects' => $projects,
+            'project' => $project,
             'filter' => $filter,
             'search' => $search,
             'sort' => $sort,
@@ -36,12 +47,12 @@ class StudioResourceController extends Controller
         // 廃止した原稿の登録画面は開けない。
         abort_if($kind !== null && ! $kind->isRegistrable(), 404);
 
-        return view('studio.create', ['kind' => $kind, 'kinds' => ResourceKind::registrable()]);
+        return view('studio.create', ['kind' => $kind, 'kinds' => ResourceKind::registrable(), 'projects' => $this->projectOptions()]);
     }
 
     public function show(StudioResource $resource): View
     {
-        $resource->load(['destinations', 'assignments', 'files']);
+        $resource->load(['destinations', 'assignments', 'files', 'project']);
         $data = [
             'resource' => $resource,
             'media' => PublicationMedium::cases(),
@@ -62,6 +73,12 @@ class StudioResourceController extends Controller
 
     public function edit(StudioResource $resource): View
     {
-        return view('studio.edit', ['resource' => $resource]);
+        return view('studio.edit', ['resource' => $resource, 'projects' => $this->projectOptions()]);
+    }
+
+    /** @return Collection<int, StudioProject> 選択欄に出すプロジェクト（名前順） */
+    private function projectOptions()
+    {
+        return StudioProject::query()->orderBy('name')->orderBy('id')->get(['id', 'name']);
     }
 }

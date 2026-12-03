@@ -10,6 +10,7 @@ use App\Studio\Events\RecordingWaitMarked;
 use App\Studio\Events\ResourceDetailsUpdated;
 use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
+use App\Studio\Events\ResourceProjectChanged;
 use App\Studio\Events\ResourceRegistered;
 use App\Studio\Events\ResourceRenamed;
 use App\Studio\Events\ResourceRetired;
@@ -40,6 +41,8 @@ final class StudioResourceAggregate extends AggregateRoot
 
     private bool $retired = false;
 
+    private ?string $projectUuid = null;
+
     private ?ResourceProgress $progress = null;
 
     private bool $waitingForRecording = false;
@@ -60,6 +63,7 @@ final class StudioResourceAggregate extends AggregateRoot
         ?string $summary,
         ?ResourceProgress $progress = null,
         ?string $manuscriptUrl = null,
+        ?string $projectUuid = null,
     ): static {
         $this->guardNotRegistered();
 
@@ -88,7 +92,27 @@ final class StudioResourceAggregate extends AggregateRoot
             $this->recordThat(new ArticleManuscriptUrlRecorded($manuscriptUrl));
         }
 
+        if ($projectUuid !== null) {
+            $this->recordThat(new ResourceProjectChanged($projectUuid));
+        }
+
         return $this;
+    }
+
+    /**
+     * 所属するプロジェクトを移す。null で所属を外す。同じプロジェクトを選び直したときは記録しない。
+     * プロジェクトが存在するかは別 Aggregate の事実なので、呼び出し側が Read Model で確かめてから渡す。
+     * 記事と素材の所属は互いに縛らない。
+     */
+    public function changeProject(?string $projectUuid): static
+    {
+        $this->registeredKind();
+
+        if ($projectUuid === $this->projectUuid) {
+            return $this;
+        }
+
+        return $this->recordThat(new ResourceProjectChanged($projectUuid));
     }
 
     /** 名前の導入前に保存された Resource を取り込む。名前は後から rename() で付ける。 */
@@ -321,6 +345,11 @@ final class StudioResourceAggregate extends AggregateRoot
     protected function applyArticleManuscriptUrlRecorded(ArticleManuscriptUrlRecorded $event): void
     {
         $this->manuscriptUrl = $event->url;
+    }
+
+    protected function applyResourceProjectChanged(ResourceProjectChanged $event): void
+    {
+        $this->projectUuid = $event->projectUuid;
     }
 
     protected function applyResourceRetired(ResourceRetired $event): void

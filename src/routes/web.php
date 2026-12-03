@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\StudioProjectCommandController;
+use App\Http\Controllers\StudioProjectController;
 use App\Http\Controllers\StudioResourceCommandController;
 use App\Http\Controllers\StudioResourceController;
 use App\Http\Controllers\StudioResourceFileController;
@@ -38,6 +40,25 @@ Route::prefix('studio/resources')->name('studio.resources.')
         Route::put('/{resource}/assignments/{stage}', [StudioResourceCommandController::class, 'recordAssignees'])->whereNumber('resource')->name('assignments.update');
         Route::post('/{resource}/files', [StudioResourceCommandController::class, 'attachFiles'])->whereNumber('resource')->name('files.store');
         Route::get('/{resource}/files/{file}', [StudioResourceFileController::class, 'show'])->whereNumber('resource')->whereUuid('file')->name('files.show');
+    });
+
+Route::prefix('studio/projects')->name('studio.projects.')
+    ->middleware(['auth', 'can:'.AppServiceProvider::MANAGE_STUDIO])
+    ->group(function () {
+        Route::get('/', [StudioProjectController::class, 'index'])->name('index');
+        Route::get('/create', [StudioProjectController::class, 'create'])->name('create');
+        Route::post('/', [StudioProjectCommandController::class, 'store'])->name('store');
+        Route::get('/{project}', [StudioProjectController::class, 'show'])->whereNumber('project')->name('show');
+        Route::get('/{project}/edit', [StudioProjectController::class, 'edit'])->whereNumber('project')->name('edit');
+        Route::patch('/{project}', [StudioProjectCommandController::class, 'update'])->whereNumber('project')->name('update');
+        Route::post('/{project}/comments', [StudioProjectCommandController::class, 'storeComment'])->whereNumber('project')->name('comments.store');
+        // コメントはそのプロジェクトのもので、論理削除していないものだけを対象にする。
+        Route::scopeBindings()->group(function () {
+            Route::patch('/{project}/comments/{comment}', [StudioProjectCommandController::class, 'updateComment'])
+                ->whereNumber(['project', 'comment'])->name('comments.update');
+            Route::delete('/{project}/comments/{comment}', [StudioProjectCommandController::class, 'destroyComment'])
+                ->whereNumber(['project', 'comment'])->name('comments.destroy');
+        });
     });
 
 require __DIR__.'/auth.php';

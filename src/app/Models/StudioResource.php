@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Projections\IntegerKeyProjection;
 use App\Studio\ResourceKind;
 use App\Studio\ResourceProgress;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class StudioResource extends IntegerKeyProjection
 {
     protected $fillable = [
-        'uuid', 'kind', 'name', 'url', 'manuscript_url', 'summary', 'progress', 'waiting_for_recording',
+        'uuid', 'kind', 'project_id', 'name', 'url', 'manuscript_url', 'summary', 'progress', 'waiting_for_recording',
         'planned_on', 'published_on', 'created_at', 'updated_at',
     ];
 
@@ -33,6 +34,11 @@ class StudioResource extends IntegerKeyProjection
         $reference = $this->kind->label().' #'.$this->id;
 
         return $this->name === null ? $reference : $this->name.'（'.$reference.'）';
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(StudioProject::class, 'project_id');
     }
 
     public function materials(): BelongsToMany

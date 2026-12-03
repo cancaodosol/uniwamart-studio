@@ -19,6 +19,9 @@
             @if ($currentFilter)
                 <input type="hidden" name="filter" value="{{ $currentFilter }}">
             @endif
+            @if ($onIndex && is_string($project ?? null))
+                <input type="hidden" name="project" value="{{ $project }}">
+            @endif
             <label for="studio-search" class="sr-only">Resource を名前で検索</label>
             <svg class="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input id="studio-search" type="search" name="q" value="{{ $onIndex ? ($search ?? '') : '' }}" placeholder="Resource を名前・番号で検索"
@@ -49,8 +52,18 @@
                         @foreach (\App\Studio\ResourceKind::registrable() as $kind)
                             <li><a href="{{ route('studio.resources.create', $kind) }}" class="block px-3 py-1.5 hover:bg-gray-100">{{ $kind->label() }}</a></li>
                         @endforeach
+                        <li class="mt-1 border-t border-gray-100 pt-1"><a href="{{ route('studio.projects.create') }}" class="block px-3 py-1.5 hover:bg-gray-100">プロジェクト</a></li>
                     </ul>
                 </details>
+                @php($onProjects = request()->routeIs('studio.projects.*'))
+                <nav aria-label="Studio のメニュー" class="lg:mb-3">
+                    <a href="{{ route('studio.projects.index') }}" @if ($onProjects) aria-current="page" @endif
+                        class="flex items-center gap-2 rounded-md px-3 py-1.5 {{ $onProjects ? 'bg-blue-50 font-medium text-blue-700' : 'text-gray-700 hover:bg-gray-100' }}">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                        プロジェクト
+                    </a>
+                </nav>
+                <h2 class="mb-1 hidden px-3 text-xs font-semibold text-gray-500 lg:block">Resource</h2>
                 <nav aria-label="Resource の絞り込み" class="w-full">
                     <ul class="flex flex-wrap gap-0.5 lg:block lg:space-y-0.5">
                         @foreach ($sidebarFilters as $value => $label)

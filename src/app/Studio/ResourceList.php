@@ -35,9 +35,19 @@ class ResourceList
     /** 並べ替えを指定しなかったときは、最近更新したものから並べる。 */
     public const DEFAULT_SORT = 'updated_at';
 
-    public static function query(?string $filter, ?string $search, string $sort, string $direction): Builder
+    /** プロジェクトでの絞り込みで「プロジェクトなし」を表す値。 */
+    public const NO_PROJECT = 'none';
+
+    /** @param ?string $project プロジェクトの id、NO_PROJECT、または null（絞り込まない） */
+    public static function query(?string $filter, ?string $search, string $sort, string $direction, ?string $project = null): Builder
     {
-        $query = self::filtered($filter);
+        $query = self::filtered($filter)->with('project:id,name');
+
+        if ($project === self::NO_PROJECT) {
+            $query->whereNull('project_id');
+        } elseif ($project !== null) {
+            $query->where('project_id', (int) $project);
+        }
         $search = trim((string) $search);
 
         if ($search !== '') {

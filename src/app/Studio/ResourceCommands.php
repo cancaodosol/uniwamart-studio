@@ -2,6 +2,7 @@
 
 namespace App\Studio;
 
+use App\Models\StudioProject;
 use App\Models\StudioResource;
 use App\Studio\Exceptions\ResourceRuleViolation;
 use Closure;
@@ -21,11 +22,12 @@ use Throwable;
  */
 class ResourceCommands
 {
-    /** @param array{kind: string, name: string, url?: ?string, manuscript_url?: ?string, summary?: ?string, progress?: ?string} $input */
+    /** @param array{kind: string, name: string, project_id?: ?int, url?: ?string, manuscript_url?: ?string, summary?: ?string, progress?: ?string} $input */
     public function register(array $input): StudioResource
     {
         $uuid = (string) Str::uuid();
         $progress = isset($input['progress']) ? ResourceProgress::from($input['progress']) : null;
+        $projectUuid = $this->projectUuid($input['project_id'] ?? null);
 
         $this->handle($uuid, fn (StudioResourceAggregate $resource) => $resource->register(
             ResourceKind::from($input['kind']),
@@ -34,6 +36,7 @@ class ResourceCommands
             $input['summary'] ?? null,
             $progress,
             $input['manuscript_url'] ?? null,
+            $projectUuid,
         ));
 
         return StudioResource::query()->where('uuid', $uuid)->firstOrFail();
@@ -42,11 +45,17 @@ class ResourceCommands
     /**
      * 名前・URL・原稿 URL・概要文の変更を一度に保存する。どれかが拒否されれば何も保存しない。
      *
-     * @param  array{kind?: string, name?: string, url?: ?string, manuscript_url?: ?string, summary?: ?string}  $input
+     * @param  array{kind?: string, name?: string, project_id?: ?int, url?: ?string, manuscript_url?: ?string, summary?: ?string}  $input
      */
     public function update(StudioResource $resource, array $input): void
     {
-        $this->handle($resource->uuid, function (StudioResourceAggregate $aggregate) use ($input) {
+        $projectUuid = array_key_exists('project_id', $input) ? $this->projectUuid($input['project_id']) : null;
+
+        $this->handle($resource->uuid, function (StudioResourceAggregate $aggregate) use ($input, $projectUuid) {
+            if (array_key_exists('project_id', $input)) {
+                $aggregate->changeProject($projectUuid);
+            }
+
             if (array_key_exists('name', $input)) {
                 $aggregate->rename($input['name']);
             }
@@ -164,6 +173,17 @@ class ResourceCommands
         }
 
         return count($stored);
+    }
+
+    /** 選ばれたプロジェクトの uuid。null は所属なし。存在しないプロジェクトは入力エラーにする。 */
+    private function projectUuid(int|string|null $projectId): ?string
+    {
+        if ($projectId === null || $projectId === '') {
+            return null;
+        }
+
+        return StudioProject::query()->whereKey((int) $projectId)->value('uuid')
+            ?? throw ValidationException::withMessages(['project_id' => '選択できるプロジェクトを指定してください。']);
     }
 
     /** @param Closure(StudioResourceAggregate): StudioResourceAggregate $decide */

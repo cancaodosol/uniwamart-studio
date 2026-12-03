@@ -2,12 +2,18 @@
 
 use App\Studio\Events\ArticleManuscriptUrlRecorded;
 use App\Studio\Events\MaterialAttachedToArticle;
+use App\Studio\Events\ProjectCommentDeleted;
+use App\Studio\Events\ProjectCommentEdited;
+use App\Studio\Events\ProjectCommentPosted;
+use App\Studio\Events\ProjectCreated;
+use App\Studio\Events\ProjectDetailsUpdated;
 use App\Studio\Events\PublicationInfoRecorded;
 use App\Studio\Events\RecordingWaitCleared;
 use App\Studio\Events\RecordingWaitMarked;
 use App\Studio\Events\ResourceDetailsUpdated;
 use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
+use App\Studio\Events\ResourceProjectChanged;
 use App\Studio\Events\ResourceRegistered;
 use App\Studio\Events\ResourceRenamed;
 use App\Studio\Events\ResourceRetired;
@@ -131,6 +137,12 @@ return [
         'studio_resource_renamed' => ResourceRenamed::class,
         'studio_article_manuscript_url_recorded' => ArticleManuscriptUrlRecorded::class,
         'studio_resource_retired' => ResourceRetired::class,
+        'studio_resource_project_changed' => ResourceProjectChanged::class,
+        'studio_project_created' => ProjectCreated::class,
+        'studio_project_details_updated' => ProjectDetailsUpdated::class,
+        'studio_project_comment_posted' => ProjectCommentPosted::class,
+        'studio_project_comment_edited' => ProjectCommentEdited::class,
+        'studio_project_comment_deleted' => ProjectCommentDeleted::class,
     ],
 
     /*

@@ -25,6 +25,8 @@ class SaveStudioResourceRequest extends FormRequest
                 'required', 'string', 'max:'.StudioResourceAggregate::NAME_MAX_LENGTH,
             ],
             'url' => ['nullable', 'string', 'url:http,https'],
+            // 空欄は所属なし。プロジェクトが存在するかは ResourceCommands で確かめる。
+            'project_id' => ['nullable', 'integer'],
             'manuscript_url' => ['nullable', 'string', 'url:http,https'],
             'summary' => ['nullable', 'string'],
             // 進捗は登録時だけ受け取り、登録後は詳細画面の進捗フォームで記録する。
@@ -44,6 +46,7 @@ class SaveStudioResourceRequest extends FormRequest
             'name.max' => '名前は:max文字以内で入力してください。',
             'url.string' => 'URL を入力してください。',
             'url.url' => 'http または https で始まる URL を入力してください。',
+            'project_id.integer' => '選択できるプロジェクトを指定してください。',
             'manuscript_url.string' => '原稿 URL を入力してください。',
             'manuscript_url.url' => 'http または https で始まる URL を入力してください。',
             'summary.string' => '概要文は文字で入力してください。',

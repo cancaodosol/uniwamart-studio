@@ -204,6 +204,17 @@
                     <dd>{{ $resource->kind->label() }}</dd>
                 </div>
 
+                <div class="grid grid-cols-[6rem_1fr] items-center gap-2">
+                    <dt class="text-gray-500">プロジェクト</dt>
+                    <dd class="min-w-0 truncate" id="resource-project">
+                        @if ($resource->project)
+                            <a class="studio-link" href="{{ route('studio.projects.show', $resource->project) }}">{{ $resource->project->name }}</a>
+                        @else
+                            <span class="text-gray-400">なし</span>
+                        @endif
+                    </dd>
+                </div>
+
                 @if ($resource->kind->tracksProduction())
                     <div class="grid grid-cols-[6rem_1fr] items-start gap-2" id="progress">
                         <dt class="pt-1.5 text-gray-500">進捗</dt>
