@@ -1,4 +1,4 @@
-FROM php:8.4-fpm-bullseye AS base
+FROM php:8.4-fpm-bookworm AS base
 
 WORKDIR /workspace
 
@@ -15,6 +15,7 @@ COPY --from=composer:2.10 /usr/bin/composer /usr/bin/composer
 
 # hadolint ignore=DL3008
 RUN <<EOF
+  set -eux
   apt-get update
   apt-get -y install --no-install-recommends \
     locales \
