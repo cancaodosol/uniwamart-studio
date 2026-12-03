@@ -6,14 +6,28 @@ use App\Models\StudioResource;
 use App\Studio\ProductionStage;
 use App\Studio\PublicationMedium;
 use App\Studio\ResourceKind;
+use App\Studio\ResourceList;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 
 class StudioResourceController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $filter = ResourceList::isFilter($request->query('filter')) ? $request->query('filter') : null;
+        $search = is_string($request->query('q')) ? trim($request->query('q')) : '';
+        $sort = in_array($request->query('sort'), ResourceList::SORTS, true) ? $request->query('sort') : ResourceList::DEFAULT_SORT;
+        // 更新日は新しい順、それ以外は昇順を既定にする。
+        $direction = in_array($request->query('direction'), ['asc', 'desc'], true)
+            ? $request->query('direction')
+            : ($sort === 'updated_at' ? 'desc' : 'asc');
+
         return view('studio.index', [
-            'resources' => StudioResource::query()->orderBy('id')->simplePaginate(30),
+            'resources' => ResourceList::query($filter, $search, $sort, $direction)->paginate(30)->withQueryString(),
+            'filter' => $filter,
+            'search' => $search,
+            'sort' => $sort,
+            'direction' => $direction,
         ]);
     }
 

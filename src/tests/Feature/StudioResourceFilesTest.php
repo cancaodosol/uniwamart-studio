@@ -77,7 +77,7 @@ class StudioResourceFilesTest extends TestCase
         }
 
         // 写真は撮影単位の 1 件の Resource のままで、写真ごとの Resource は増えない。
-        $this->assertSame([$shoot], $this->nodeValues($this->get(route('studio.resources.index')), '//main//ul/li/a/@href'));
+        $this->assertSame([$shoot], $this->nodeValues($this->get(route('studio.resources.index')), '//table[@id="resource-list"]/tbody/tr/td[1]/a/@href'));
     }
 
     public function test_two_articles_open_the_same_saved_files_of_a_shared_material(): void

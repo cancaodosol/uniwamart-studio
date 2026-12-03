@@ -4,72 +4,79 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title') | Studio</title>
-    <style>
-        * { box-sizing: border-box; }
-        body { margin: 0; background: #f5f6f2; color: #182b24; font: 1rem/1.6 system-ui, sans-serif; }
-        header { background: #183d30; color: #fff; }
-        header a { color: inherit; text-decoration: none; }
-        .container { max-width: 60rem; margin: 0 auto; padding: 1rem clamp(1rem, 4vw, 2.5rem); }
-        main.container { padding-block: 2.5rem; }
-        .panel { background: #fff; border: 1px solid #d6dfd8; border-radius: .75rem; padding: clamp(1rem, 4vw, 2rem); }
-        .panel + .panel { margin-top: 1rem; }
-        h1, h2 { line-height: 1.25; margin: 0 0 1rem; }
-        h1 { font-size: clamp(1.6rem, 5vw, 2.25rem); }
-        h2 { font-size: 1.25rem; }
-        a { color: #215841; text-underline-offset: .2em; overflow-wrap: anywhere; }
-        :focus-visible { outline: 3px solid #947100; outline-offset: 3px; }
-        .row { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem 1rem; flex-wrap: wrap; }
-        .button { display: inline-block; padding: .5rem 1rem; border: 1px solid #215841; border-radius: .4rem;
-            background: #215841; color: #fff; text-decoration: none; font: inherit; cursor: pointer; }
-        .button:hover { background: #183d30; }
-        .records { list-style: none; margin: 0; padding: 0; }
-        .records li { padding: .8rem 0; border-top: 1px solid #d6dfd8; }
-        .records p { margin: .3rem 0 0; }
-        label, dt { font-weight: 600; display: block; }
-        dd { margin: 0 0 1rem; }
-        input, textarea, select { display: block; border: 1px solid #7c9084; border-radius: .4rem; background: #fff;
-            color: inherit; font: inherit; width: 100%; max-width: 40rem; margin: .25rem 0 .75rem; padding: .5rem; }
-        textarea { resize: vertical; }
-        .summary { white-space: pre-wrap; overflow-wrap: anywhere; }
-        .error { color: #a12323; }
-        .pagination { margin-top: 1rem; display: flex; gap: 1.5rem; }
-        .badge { display: inline-block; margin-left: .5rem; padding: 0 .5rem; border: 1px solid #947100; border-radius: 1rem;
-            color: #5c4600; background: #fff8e0; font-size: .875rem; }
-        .muted { color: #56685e; }
-        fieldset { border: 1px solid #d6dfd8; border-radius: .5rem; margin: 0 0 1rem; padding: .75rem 1rem; }
-        legend { font-weight: 600; padding: 0 .25rem; }
-        .checkbox { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
-        .checkbox input { width: auto; margin: 0; }
-        .link-button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0; text-decoration: underline; }
-        .status { background: #e6f2ea; border: 1px solid #9cc5ab; border-radius: .5rem; padding: .75rem 1rem; margin: 0 0 1rem; }
-        .photos { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
-        .photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .4rem; background: #eef1ee; }
-        .photos p, .audios p { margin: .25rem 0 0; font-size: .875rem; overflow-wrap: anywhere; }
-        .audios audio { width: 100%; max-width: 40rem; }
-        .stage + .stage { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid #d6dfd8; }
-    </style>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body>
-    <header>
-        <div class="container row">
-            <a href="{{ route('studio.resources.index') }}"><strong>Studio</strong></a>
-            <nav class="row">
-                <a href="{{ url('/') }}">ホーム</a>
-                @auth
+@php
+    $onIndex = request()->routeIs('studio.resources.index');
+    $currentFilter = $onIndex ? (string) ($filter ?? '') : null;
+    $sidebarFilters = ['' => 'すべて', ...\App\Studio\ResourceList::FILTERS];
+@endphp
+<body class="min-h-screen bg-gray-50 font-sans text-sm text-gray-800 antialiased">
+    <header class="fixed inset-x-0 top-0 z-30 flex h-12 items-center gap-3 border-b border-gray-200 bg-white px-4">
+        <a href="{{ route('studio.resources.index') }}" class="shrink-0 font-semibold text-gray-900 lg:w-52">Studio</a>
+        @if ($filterCounts !== null)
+        <form method="get" action="{{ route('studio.resources.index') }}" role="search" class="relative w-full max-w-md">
+            @if ($currentFilter)
+                <input type="hidden" name="filter" value="{{ $currentFilter }}">
+            @endif
+            <label for="studio-search" class="sr-only">Resource を名前で検索</label>
+            <svg class="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="studio-search" type="search" name="q" value="{{ $onIndex ? ($search ?? '') : '' }}" placeholder="Resource を名前・番号で検索"
+                class="h-8 w-full rounded-md border-gray-200 bg-gray-100 pl-8 pr-3 text-sm placeholder:text-gray-400 focus:border-blue-500 focus:bg-white focus:ring-1 focus:ring-blue-500">
+        </form>
+        @endif
+        <div class="ml-auto flex shrink-0 items-center gap-3 text-gray-600">
+            @auth
+                <span class="hidden items-center gap-2 sm:flex">
+                    <span class="flex h-7 w-7 items-center justify-center rounded-full bg-gray-200 text-xs font-semibold text-gray-700" aria-hidden="true">{{ mb_substr(auth()->user()->name, 0, 1) }}</span>
                     <span>{{ auth()->user()->name }}</span>
-                    <form method="post" action="{{ route('logout') }}">
-                        @csrf
-                        <button class="link-button" type="submit">ログアウト</button>
-                    </form>
-                @endauth
-            </nav>
+                </span>
+                <form method="post" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="text-gray-500 hover:text-gray-900">ログアウト</button>
+                </form>
+            @endauth
         </div>
     </header>
-    <main class="container">
-        @if (session('status'))
-            <p class="status" role="status">{{ session('status') }}</p>
+
+    <div class="pt-12">
+        @if ($filterCounts !== null)
+        <aside class="border-b border-gray-200 bg-white px-3 py-3 lg:fixed lg:bottom-0 lg:left-0 lg:top-12 lg:w-56 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:py-4">
+            <div class="flex flex-wrap items-center gap-2 lg:block">
+                <details class="relative lg:mb-4">
+                    <summary class="studio-button-primary w-full cursor-pointer list-none [&::-webkit-details-marker]:hidden">＋ 新規登録</summary>
+                    <ul class="absolute left-0 z-20 mt-1 w-40 rounded-md border border-gray-200 bg-white py-1 shadow-lg lg:inset-x-0 lg:w-auto">
+                        @foreach (\App\Studio\ResourceKind::cases() as $kind)
+                            <li><a href="{{ route('studio.resources.create', $kind) }}" class="block px-3 py-1.5 hover:bg-gray-100">{{ $kind->label() }}</a></li>
+                        @endforeach
+                    </ul>
+                </details>
+                <nav aria-label="Resource の絞り込み" class="w-full">
+                    <ul class="flex flex-wrap gap-0.5 lg:block lg:space-y-0.5">
+                        @foreach ($sidebarFilters as $value => $label)
+                            @include('studio.sidebar-link', ['value' => $value, 'label' => $label])
+                        @endforeach
+                    </ul>
+                    <h2 class="mt-3 px-3 text-xs font-semibold text-gray-500 lg:mt-5" id="sidebar-progress">進捗</h2>
+                    <ul class="mt-1 flex flex-wrap gap-0.5 lg:block lg:space-y-0.5" aria-labelledby="sidebar-progress">
+                        @foreach (\App\Studio\ResourceProgress::cases() as $progress)
+                            @include('studio.sidebar-link', ['value' => $progress->value, 'label' => $progress->label()])
+                        @endforeach
+                    </ul>
+                </nav>
+            </div>
+            <p class="mt-3 hidden px-3 text-xs leading-relaxed text-gray-400 lg:block">
+                「公開予定が近い」は、公開予定日が今日から {{ \App\Studio\ResourceList::UPCOMING_DAYS }} 日以内で、まだ公開していないものです。
+            </p>
+        </aside>
         @endif
-        @yield('content')
-    </main>
+
+        <main class="min-w-0 {{ $filterCounts !== null ? 'lg:ml-56' : '' }}">
+            @if (session('status'))
+                <p class="border-b border-emerald-200 bg-emerald-50 px-6 py-2 text-emerald-800" role="status">{{ session('status') }}</p>
+            @endif
+            @yield('content')
+        </main>
+    </div>
 </body>
 </html>

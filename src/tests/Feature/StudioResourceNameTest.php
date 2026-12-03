@@ -16,6 +16,8 @@ class StudioResourceNameTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const ROWS = '//table[@id="resource-list"]/tbody/tr';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -34,7 +36,9 @@ class StudioResourceNameTest extends TestCase
         $this->assertSame(['第1回 収録'], $this->nodeValues($detail, '//h1'));
         $this->assertSame(['音声 #'.$id], $this->nodeValues($detail, '//p[@id="resource-reference"]'));
         $this->assertSame(['第1回 収録（音声 #'.$id.'） | Studio'], $this->nodeValues($detail, '//title'));
-        $this->assertSame(['第1回 収録（音声 #'.$id.'）'], $this->nodeValues($this->get(route('studio.resources.index')), '//main//ul/li/a'));
+        $index = $this->get(route('studio.resources.index'));
+        $this->assertSame(['第1回 収録'], $this->nodeValues($index, self::ROWS.'/td[1]/a'));
+        $this->assertSame(['音声'], $this->nodeValues($index, self::ROWS.'/td[2]'));
     }
 
     public function test_a_name_is_required_and_limited_when_registering(): void
@@ -90,10 +94,9 @@ class StudioResourceNameTest extends TestCase
         $audio = $this->register('audio', '第1回');
         $article = $this->register('article', '第1回');
 
-        $this->assertSame(
-            ['第1回（音声 #'.basename($audio).'）', '第1回（記事 #'.basename($article).'）'],
-            $this->nodeValues($this->get(route('studio.resources.index')), '//main//ul/li/a'),
-        );
+        $index = $this->get(route('studio.resources.index'));
+        $this->assertSame(['第1回', '第1回'], $this->nodeValues($index, self::ROWS.'/td[1]/a'));
+        $this->assertEqualsCanonicalizing([$audio, $article], $this->nodeValues($index, self::ROWS.'/td[1]/a/@href'));
     }
 
     public function test_articles_show_material_names_in_the_linked_list_and_choices(): void
@@ -105,7 +108,7 @@ class StudioResourceNameTest extends TestCase
         $this->assertSame([$label], $this->nodeValues($this->get($article), '//select[@name="material_id"]/option[@value != ""]'));
 
         $this->post($article.'/materials', ['material_id' => basename($audio)])->assertSessionHasNoErrors();
-        $this->assertSame([$label], $this->nodeValues($this->get($article), '//ul[@id="linked-materials"]/li/a'));
+        $this->assertSame(['音声 インタビュー音声 #'.basename($audio)], $this->nodeValues($this->get($article), '//ul[@id="linked-materials"]/li/a'));
     }
 
     public function test_resources_registered_before_names_existed_can_be_named_later(): void
@@ -115,7 +118,7 @@ class StudioResourceNameTest extends TestCase
 
         $video = route('studio.resources.show', 7);
         $this->assertSame(['名前未設定'], $this->nodeValues($this->get($video), '//h1'));
-        $this->assertSame(['動画 #7'], $this->nodeValues($this->get(route('studio.resources.index')), '//main//ul/li/a'));
+        $this->assertSame(['名前未設定'], $this->nodeValues($this->get(route('studio.resources.index')), self::ROWS.'/td[1]/a'));
 
         $this->patch($video, ['name' => '過去の動画'])->assertRedirect($video)->assertSessionHasNoErrors();
         $this->assertSame(['過去の動画'], $this->nodeValues($this->get($video), '//h1'));

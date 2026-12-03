@@ -86,7 +86,7 @@ class StudioResourceProgressTest extends TestCase
 
         $this->put($article.'/recording-wait', ['waiting' => '1'])->assertRedirect($article);
         $this->assertSame('下書き 収録待ち', $this->currentProgress($article));
-        $this->assertStringContainsString('収録待ち', implode(' ', $this->nodeValues($this->get(route('studio.resources.index')), '//main//li')));
+        $this->assertStringContainsString('収録待ち', implode(' ', $this->nodeValues($this->get(route('studio.resources.index')), '//table[@id="resource-list"]/tbody/tr')));
 
         $this->put($article.'/progress', ['progress' => 'editing']);
         $this->assertSame('編集中 収録待ち', $this->currentProgress($article));
@@ -197,13 +197,13 @@ class StudioResourceProgressTest extends TestCase
         $this->put($article.'/assignments/review', ['assignees' => "編集長\n外部レビュアー 佐藤"])->assertRedirect($article);
 
         $detail = $this->get($article);
-        $this->assertSame(['外部ライター 山田'], $this->nodeValues($detail, '//p[@id="assignees-writing"]'));
-        $this->assertSame(['編集長、外部レビュアー 佐藤'], $this->nodeValues($detail, '//p[@id="assignees-review"]'));
+        $this->assertSame(['外部ライター 山田'], $this->nodeValues($detail, '//*[@id="assignees-writing"]'));
+        $this->assertSame(['編集長、外部レビュアー 佐藤'], $this->nodeValues($detail, '//*[@id="assignees-review"]'));
 
         $this->put($article.'/assignments/writing', ['assignees' => '社内ライター 鈴木'])->assertSessionHasNoErrors();
         $detail = $this->get($article);
-        $this->assertSame(['社内ライター 鈴木'], $this->nodeValues($detail, '//p[@id="assignees-writing"]'));
-        $this->assertSame(['編集長、外部レビュアー 佐藤'], $this->nodeValues($detail, '//p[@id="assignees-review"]'));
+        $this->assertSame(['社内ライター 鈴木'], $this->nodeValues($detail, '//*[@id="assignees-writing"]'));
+        $this->assertSame(['編集長、外部レビュアー 佐藤'], $this->nodeValues($detail, '//*[@id="assignees-review"]'));
 
         // 依頼先は名前の記録であり、ログインできるユーザーは増えない。
         $this->assertSame(1, User::query()->count());
@@ -211,7 +211,7 @@ class StudioResourceProgressTest extends TestCase
         $this->put(route('studio.resources.assignments.update', [basename($article), 'unknown']), ['assignees' => 'x'])->assertNotFound();
         $photo = $this->register('photo');
         $this->put($photo.'/assignments/photography', ['assignees' => '外部カメラマン'])->assertSessionHasNoErrors();
-        $this->assertSame(['外部カメラマン'], $this->nodeValues($this->get($photo), '//p[@id="assignees-photography"]'));
+        $this->assertSame(['外部カメラマン'], $this->nodeValues($this->get($photo), '//*[@id="assignees-photography"]'));
     }
 
     // CQRS + イベントソーシングの構成

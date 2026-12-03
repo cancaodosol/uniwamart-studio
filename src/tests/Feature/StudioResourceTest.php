@@ -31,7 +31,7 @@ class StudioResourceTest extends TestCase
         $emptyIndex = $this->get(route('studio.resources.index'))
             ->assertOk()
             ->assertSee('href="'.route('studio.resources.create').'"', false);
-        $catalogRows = '//main//ul/li';
+        $catalogRows = '//table[@id="resource-list"]/tbody/tr';
         $this->assertSame([], $this->nodeValues($emptyIndex, $catalogRows));
 
         $kinds = $this->get(route('studio.resources.create'))->assertOk();
@@ -77,8 +77,8 @@ class StudioResourceTest extends TestCase
             ]);
         }
 
-        $index = $this->get(route('studio.resources.index'))->assertOk()->assertSee('取材の概要');
-        $this->assertEqualsCanonicalizing($detailUrls, $this->nodeValues($index, $catalogRows.'/a/@href'));
+        $index = $this->get(route('studio.resources.index'))->assertOk();
+        $this->assertEqualsCanonicalizing($detailUrls, $this->nodeValues($index, $catalogRows.'/td[1]/a/@href'));
 
         $this->assertCount(5, array_unique($detailUrls));
         $this->assertDatabaseCount('studio_resources', 5);
@@ -239,7 +239,8 @@ class StudioResourceTest extends TestCase
         $index = $this->get(route('studio.resources.index'))->assertOk();
         $indexNext = $this->nodeValues($index, '//nav/a[@rel="next"]/@href');
         $this->assertCount(1, $indexNext);
-        $this->get($indexNext[0])->assertOk()->assertSee('href="'.$lastUrl.'"', false);
+        // 一覧は更新の新しい順なので、最初に登録した記事が次のページに回る。
+        $this->get($indexNext[0])->assertOk()->assertSee('href="'.$article.'"', false);
 
         $firstPage = $this->get($article)->assertOk();
         $this->assertCount(31, $this->nodeValues($firstPage, '//select[@name="material_id"]/option/@value'));

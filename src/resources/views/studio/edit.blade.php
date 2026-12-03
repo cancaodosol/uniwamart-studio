@@ -3,17 +3,22 @@
 @section('title', $resource->displayName().' の編集')
 
 @section('content')
-    <section class="panel">
-        <div class="row">
-            <h1>{{ $resource->displayName() }} の編集</h1>
-            <a href="{{ route('studio.resources.show', $resource) }}">詳細に戻る</a>
-        </div>
+    <div class="flex items-center gap-2 border-b border-gray-200 bg-white px-6 py-2 text-xs text-gray-500">
+        <a href="{{ route('studio.resources.index') }}" class="hover:text-gray-900">すべての Resource</a>
+        <span aria-hidden="true">/</span>
+        <a href="{{ route('studio.resources.show', $resource) }}" class="hover:text-gray-900">{{ $resource->kind->label() }} #{{ $resource->id }}</a>
+        <span aria-hidden="true">/</span>
+        <span>編集</span>
+    </div>
+
+    <div class="max-w-2xl px-6 py-6 lg:px-8">
+        <h1 class="text-xl font-semibold text-gray-900">{{ $resource->displayName() }} の編集</h1>
 
         @error('kind')
-            <p class="error" role="alert">{{ $message }}</p>
+            <p class="studio-error" role="alert">{{ $message }}</p>
         @enderror
 
-        <form method="post" action="{{ route('studio.resources.update', $resource) }}">
+        <form method="post" action="{{ route('studio.resources.update', $resource) }}" class="studio-card mt-5 space-y-4 p-5">
             @csrf
             @method('PATCH')
             @include('studio.name-field', ['name' => old('name', $resource->name)])
@@ -22,7 +27,10 @@
                 'url' => old('url', $resource->url),
                 'summary' => old('summary', $resource->summary),
             ])
-            <button class="button" type="submit">保存する</button>
+            <div class="flex items-center gap-4 pt-1">
+                <button class="studio-button-primary" type="submit">保存する</button>
+                <a class="studio-link text-sm" href="{{ route('studio.resources.show', $resource) }}">詳細に戻る</a>
+            </div>
         </form>
-    </section>
+    </div>
 @endsection

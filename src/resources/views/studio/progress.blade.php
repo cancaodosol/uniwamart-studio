@@ -1,6 +1,10 @@
 @if ($resource->kind->tracksProduction())
-    <span class="progress">{{ $resource->progress?->label() ?? '進捗未設定' }}</span>
+    @if ($resource->progress !== null)
+        @include('studio.progress-badge', ['progress' => $resource->progress])
+    @else
+        <span class="text-xs text-gray-500">進捗未設定</span>
+    @endif
     @if ($resource->waiting_for_recording)
-        <span class="badge">収録待ち</span>
+        @include('studio.waiting-badge')
     @endif
 @endif

@@ -1,10 +1,10 @@
 @if ($pages->hasPages())
-    <nav class="pagination" aria-label="{{ $label }}のページ">
+    <nav class="flex gap-4 px-6 py-3 text-sm" aria-label="{{ $label }}のページ">
         @if ($pages->previousPageUrl())
-            <a href="{{ $pages->previousPageUrl() }}" rel="prev">前のページ</a>
+            <a class="studio-link" href="{{ $pages->previousPageUrl() }}" rel="prev">← 前のページ</a>
         @endif
         @if ($pages->nextPageUrl())
-            <a href="{{ $pages->nextPageUrl() }}" rel="next">次のページ</a>
+            <a class="studio-link" href="{{ $pages->nextPageUrl() }}" rel="next">次のページ →</a>
         @endif
     </nav>
 @endif

@@ -17,14 +17,14 @@ class StudioResourceFieldsTest extends TestCase
         $this->actingAsStudioManager();
     }
 
-    public function test_list_displays_the_full_saved_summary(): void
+    public function test_detail_displays_the_full_saved_summary(): void
     {
         $summary = str_repeat('a', 160).'z';
 
-        $this->post(route('studio.resources.store'), ['name' => '取材メモ', 'kind' => 'draft', 'summary' => $summary])
-            ->assertRedirect()->assertSessionHasNoErrors();
+        $detail = $this->post(route('studio.resources.store'), ['name' => '取材メモ', 'kind' => 'draft', 'summary' => $summary])
+            ->assertRedirect()->assertSessionHasNoErrors()->headers->get('Location');
 
-        $this->get(route('studio.resources.index'))->assertOk()->assertSee($summary);
+        $this->get($detail)->assertOk()->assertSee($summary);
     }
 
     public function test_long_draft_summaries_can_be_saved_and_updated_without_changing_the_link(): void
@@ -44,7 +44,6 @@ class StudioResourceFieldsTest extends TestCase
             'id' => basename($detail), 'kind' => 'draft', 'url' => $url, 'summary' => $updated,
         ]);
         $this->get($detail)->assertOk()->assertSee('href="'.$url.'"', false)->assertSee($updated);
-        $this->get(route('studio.resources.index'))->assertOk()->assertSee($updated);
     }
 
     #[DataProvider('resourceUrls')]
@@ -60,7 +59,6 @@ class StudioResourceFieldsTest extends TestCase
         $this->patch($detail, ['url' => $updated])->assertRedirect($detail)->assertSessionHasNoErrors();
         $this->assertDatabaseHas('studio_resources', ['id' => basename($detail), 'kind' => $kind, 'url' => $updated]);
         $this->get($detail)->assertOk()->assertSee('href="'.$updated.'"', false);
-        $this->get(route('studio.resources.index'))->assertOk()->assertSee('href="'.$updated.'"', false);
     }
 
     public static function resourceUrls(): array
@@ -83,7 +81,6 @@ class StudioResourceFieldsTest extends TestCase
         $this->patch($detail, ['url' => $updated])->assertRedirect($detail)->assertSessionHasNoErrors();
         $this->assertDatabaseHas('studio_resources', ['id' => basename($detail), 'url' => $updated]);
         $this->get($detail)->assertOk()->assertSee('href="'.$updated.'"', false);
-        $this->get(route('studio.resources.index'))->assertOk()->assertSee('href="'.$updated.'"', false);
     }
 
     public static function urlsWithDotSegments(): array
