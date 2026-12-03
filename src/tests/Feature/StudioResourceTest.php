@@ -125,7 +125,7 @@ class StudioResourceTest extends TestCase
         $form = route('studio.resources.create', 'draft');
         $store = route('studio.resources.store');
         $summary = '入力途中';
-        $redirect = $this->from($form)->post($store, ['kind' => 'draft', 'url' => 'https://example.org/not-a-doc', 'summary' => $summary])
+        $redirect = $this->from($form)->post($store, ['name' => '取材メモ', 'kind' => 'draft', 'url' => 'https://example.org/not-a-doc', 'summary' => $summary])
             ->assertRedirect($form)->assertSessionHasErrors('url')->assertSessionHasInput('summary', $summary);
         $session = $redirect->getCookie(config('session.cookie'));
         $formWithErrors = $this->withCookie($session->getName(), $session->getValue())->get($form)->assertOk();
@@ -139,8 +139,8 @@ class StudioResourceTest extends TestCase
         $this->assertNotEmpty(array_intersect($descriptionIds, $alertIds));
         $this->assertSame([$summary], $this->nodeValues($formWithErrors, '//form//textarea[@name="summary"]/text()'));
         $this->postJson($store, [])->assertUnprocessable()->assertJsonValidationErrors('kind');
-        $this->postJson($store, ['kind' => 'other'])->assertUnprocessable()->assertJsonValidationErrors('kind');
-        $this->postJson($store, ['kind' => 'photo', 'url' => 'javascript:alert(1)'])
+        $this->postJson($store, ['name' => '取材メモ', 'kind' => 'other'])->assertUnprocessable()->assertJsonValidationErrors('kind');
+        $this->postJson($store, ['name' => '取材メモ', 'kind' => 'photo', 'url' => 'javascript:alert(1)'])
             ->assertUnprocessable()->assertJsonValidationErrors('url');
         $this->assertDatabaseCount('studio_resources', 0);
 
@@ -232,7 +232,7 @@ class StudioResourceTest extends TestCase
     {
         $article = $this->registerResource('article');
         $materials = collect(range(1, 31))
-            ->map(fn () => app(ResourceCommands::class)->register(['kind' => ResourceKind::Audio->value]));
+            ->map(fn () => app(ResourceCommands::class)->register(['kind' => ResourceKind::Audio->value, 'name' => '収録']));
         $lastMaterial = $materials->last();
         $lastUrl = route('studio.resources.show', $lastMaterial);
 
@@ -264,7 +264,7 @@ class StudioResourceTest extends TestCase
 
     private function registerResource(string $kind, array $fields = []): string
     {
-        return $this->post(route('studio.resources.store'), ['kind' => $kind, ...$fields])
+        return $this->post(route('studio.resources.store'), ['name' => '取材メモ', 'kind' => $kind, ...$fields])
             ->assertRedirect()->assertSessionHasNoErrors()->headers->get('Location');
     }
 

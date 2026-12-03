@@ -33,11 +33,11 @@ class StudioResourceController extends Controller
 
         if ($resource->kind === ResourceKind::Article) {
             $data['materials'] = $resource->materials()->orderBy('studio_resources.id')
-                ->simplePaginate(30, ['studio_resources.id', 'studio_resources.kind'], 'materials')->withQueryString();
+                ->simplePaginate(30, ['studio_resources.id', 'studio_resources.kind', 'studio_resources.name'], 'materials')->withQueryString();
             $data['availableMaterials'] = StudioResource::query()
                 ->where('kind', '!=', ResourceKind::Article->value)
                 ->whereNotIn('id', $resource->materials()->newPivotQuery()->select('material_id'))
-                ->orderBy('id')->simplePaginate(30, ['id', 'kind'], 'available')->withQueryString();
+                ->orderBy('id')->simplePaginate(30, ['id', 'kind', 'name'], 'available')->withQueryString();
         }
 
         return view('studio.show', $data);

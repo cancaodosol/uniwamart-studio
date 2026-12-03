@@ -25,6 +25,7 @@
             <form method="post" action="{{ route('studio.resources.store') }}">
                 @csrf
                 <input type="hidden" name="kind" value="{{ $kind->value }}">
+                @include('studio.name-field', ['name' => old('name')])
                 @include('studio.fields', ['url' => old('url'), 'summary' => old('summary')])
                 @if ($kind->tracksProduction())
                     @include('studio.progress-select', ['kind' => $kind, 'selected' => old('progress'), 'optional' => true])

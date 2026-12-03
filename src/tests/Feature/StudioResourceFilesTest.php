@@ -243,7 +243,7 @@ class StudioResourceFilesTest extends TestCase
 
     private function register(string $kind, array $fields = []): string
     {
-        return $this->post(route('studio.resources.store'), ['kind' => $kind, ...$fields])
+        return $this->post(route('studio.resources.store'), ['name' => '取材メモ', 'kind' => $kind, ...$fields])
             ->assertRedirect()->assertSessionHasNoErrors()->headers->get('Location');
     }
 

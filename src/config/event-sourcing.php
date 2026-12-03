@@ -8,6 +8,7 @@ use App\Studio\Events\ResourceDetailsUpdated;
 use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
 use App\Studio\Events\ResourceRegistered;
+use App\Studio\Events\ResourceRenamed;
 use App\Studio\Events\StageAssigneesRecorded;
 use Spatie\EventSourcing\EventSerializers\JsonEventSerializer;
 use Spatie\EventSourcing\Snapshots\EloquentSnapshot;
@@ -125,6 +126,7 @@ return [
         'studio_publication_info_recorded' => PublicationInfoRecorded::class,
         'studio_stage_assignees_recorded' => StageAssigneesRecorded::class,
         'studio_resource_file_attached' => ResourceFileAttached::class,
+        'studio_resource_renamed' => ResourceRenamed::class,
     ],
 
     /*

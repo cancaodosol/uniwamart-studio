@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class StudioResource extends IntegerKeyProjection
 {
     protected $fillable = [
-        'uuid', 'kind', 'url', 'summary', 'progress', 'waiting_for_recording',
+        'uuid', 'kind', 'name', 'url', 'summary', 'progress', 'waiting_for_recording',
         'planned_on', 'published_on', 'created_at', 'updated_at',
     ];
 
@@ -25,6 +25,14 @@ class StudioResource extends IntegerKeyProjection
             'planned_on' => 'date',
             'published_on' => 'date',
         ];
+    }
+
+    /** 画面に出す呼び名。名前があれば種類と番号を添え、なければ種類と番号で呼ぶ。 */
+    public function displayName(): string
+    {
+        $reference = $this->kind->label().' #'.$this->id;
+
+        return $this->name === null ? $reference : $this->name.'（'.$reference.'）';
     }
 
     public function materials(): BelongsToMany

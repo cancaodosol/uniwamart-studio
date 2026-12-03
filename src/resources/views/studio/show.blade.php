@@ -1,15 +1,14 @@
 @extends('studio.layout')
 
-@section('title', $resource->kind->label().' #'.$resource->id)
+@section('title', $resource->displayName())
 
 @section('content')
     <section class="panel">
         <div class="row">
-            <h1>{{ $resource->kind->label() }} #{{ $resource->id }}</h1>
-            @if ($resource->kind->urlLabel() !== null)
-                <a class="button" href="{{ route('studio.resources.edit', $resource) }}">編集する</a>
-            @endif
+            <h1>{{ $resource->name ?? '名前未設定' }}</h1>
+            <a class="button" href="{{ route('studio.resources.edit', $resource) }}">編集する</a>
         </div>
+        <p class="muted" id="resource-reference">{{ $resource->kind->label() }} #{{ $resource->id }}</p>
         @if ($resource->kind->urlLabel() !== null)
             <dl>
                 <dt>{{ $resource->kind->urlLabel() }}</dt>
@@ -214,7 +213,7 @@
             @else
                 <ul class="records" id="linked-materials">
                     @foreach ($materials as $material)
-                        <li><a href="{{ route('studio.resources.show', $material) }}">{{ $material->kind->label() }} #{{ $material->id }}</a></li>
+                        <li><a href="{{ route('studio.resources.show', $material) }}">{{ $material->displayName() }}</a></li>
                     @endforeach
                 </ul>
             @endif
@@ -237,7 +236,7 @@
                         @error('material_id') aria-invalid="true" aria-describedby="material-error" @enderror>
                         <option value="">素材を選択</option>
                         @foreach ($availableMaterials as $material)
-                            <option value="{{ $material->id }}" @selected(old('material_id') == $material->id)>{{ $material->kind->label() }} #{{ $material->id }}</option>
+                            <option value="{{ $material->id }}" @selected(old('material_id') == $material->id)>{{ $material->displayName() }}</option>
                         @endforeach
                     </select>
                     <button class="button" type="submit">紐付ける</button>

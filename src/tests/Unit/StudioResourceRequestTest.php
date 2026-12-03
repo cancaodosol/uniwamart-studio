@@ -28,11 +28,15 @@ class StudioResourceRequestTest extends TestCase
     public static function resourceSubmissions(): array
     {
         return [
-            'create requires a kind' => ['POST', [], ['kind']],
+            'create requires a kind and a name' => ['POST', [], ['kind', 'name']],
+            'create accepts a name' => ['POST', ['kind' => 'audio', 'name' => '第1回 収録'], []],
+            'update may rename' => ['PATCH', ['name' => '新しい名前'], []],
+            'update rejects a blank name' => ['PATCH', ['name' => null], ['name']],
+            'name has a maximum length' => ['POST', ['kind' => 'audio', 'name' => str_repeat('あ', 256)], ['name']],
             'update may omit kind' => ['PATCH', ['summary' => '取材の概要'], []],
             'update rejects a blank kind' => ['PATCH', ['kind' => null], ['kind']],
             'nullable fields are passed through' => ['PATCH', ['url' => null, 'summary' => null], []],
-            'only HTTP links are accepted' => ['POST', ['kind' => 'photo', 'url' => 'ftp://example.org/photo'], ['url']],
+            'only HTTP links are accepted' => ['POST', ['kind' => 'photo', 'name' => '撮影', 'url' => 'ftp://example.org/photo'], ['url']],
             'arrays are not accepted as field values' => ['PATCH', ['url' => ['bad'], 'summary' => ['bad']], ['url', 'summary']],
         ];
     }

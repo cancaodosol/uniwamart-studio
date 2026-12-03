@@ -10,6 +10,7 @@ use App\Studio\Events\ResourceDetailsUpdated;
 use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
 use App\Studio\Events\ResourceRegistered;
+use App\Studio\Events\ResourceRenamed;
 use App\Studio\Events\StageAssigneesRecorded;
 use App\Studio\Exceptions\ResourceRuleViolation;
 use Spatie\EventSourcing\AggregateRoots\AggregateRoot;
@@ -24,6 +25,10 @@ use Spatie\EventSourcing\AggregateRoots\AggregateRoot;
 final class StudioResourceAggregate extends AggregateRoot
 {
     private ?ResourceKind $kind = null;
+
+    public const NAME_MAX_LENGTH = 255;
+
+    private ?string $name = null;
 
     private ?string $url = null;
 
@@ -42,25 +47,45 @@ final class StudioResourceAggregate extends AggregateRoot
     /** @var array<string, list<string>> */
     private array $assignees = [];
 
-    public function register(ResourceKind $kind, ?string $url, ?string $summary, ?ResourceProgress $progress = null): static
+    public function register(ResourceKind $kind, string $name, ?string $url, ?string $summary, ?ResourceProgress $progress = null): static
     {
-        if ($this->kind !== null) {
-            throw ResourceRuleViolation::on('kind', 'この Resource は登録済みです。');
-        }
-
+        $this->guardNotRegistered();
+        $name = $this->guardName($name);
         $this->guardDetails($kind, $url, $summary);
 
         if ($progress !== null) {
             $this->guardProgress($kind, $progress);
         }
 
-        $this->recordThat(new ResourceRegistered($kind->value, $url, $summary));
+        $this->recordThat(new ResourceRegistered($kind->value, $url, $summary, $name));
 
         if ($progress !== null) {
             $this->recordThat(new ResourceProgressRecorded($progress->value));
         }
 
         return $this;
+    }
+
+    /** 名前の導入前に保存された Resource を取り込む。名前は後から rename() で付ける。 */
+    public function importLegacy(ResourceKind $kind, ?string $url, ?string $summary): static
+    {
+        $this->guardNotRegistered();
+        $this->guardDetails($kind, $url, $summary);
+
+        return $this->recordThat(new ResourceRegistered($kind->value, $url, $summary));
+    }
+
+    /** 名前は空にできない。同じ名前の Resource があってもよい。 */
+    public function rename(string $name): static
+    {
+        $this->registeredKind();
+        $name = $this->guardName($name);
+
+        if ($name === $this->name) {
+            return $this;
+        }
+
+        return $this->recordThat(new ResourceRenamed($name));
     }
 
     /**
@@ -220,8 +245,14 @@ final class StudioResourceAggregate extends AggregateRoot
     protected function applyResourceRegistered(ResourceRegistered $event): void
     {
         $this->kind = ResourceKind::from($event->kind);
+        $this->name = $event->name;
         $this->url = $event->url;
         $this->summary = $event->summary;
+    }
+
+    protected function applyResourceRenamed(ResourceRenamed $event): void
+    {
+        $this->name = $event->name;
     }
 
     protected function applyResourceDetailsUpdated(ResourceDetailsUpdated $event): void
@@ -267,6 +298,28 @@ final class StudioResourceAggregate extends AggregateRoot
     private function registeredKind(): ResourceKind
     {
         return $this->kind ?? throw ResourceRuleViolation::on('resource', 'Resource が登録されていません。');
+    }
+
+    private function guardNotRegistered(): void
+    {
+        if ($this->kind !== null) {
+            throw ResourceRuleViolation::on('kind', 'この Resource は登録済みです。');
+        }
+    }
+
+    private function guardName(string $name): string
+    {
+        $name = trim($name);
+
+        if ($name === '') {
+            throw ResourceRuleViolation::on('name', '名前を入力してください。');
+        }
+
+        if (mb_strlen($name) > self::NAME_MAX_LENGTH) {
+            throw ResourceRuleViolation::on('name', '名前は'.self::NAME_MAX_LENGTH.'文字以内で入力してください。');
+        }
+
+        return $name;
     }
 
     private function guardDetails(ResourceKind $kind, ?string $url, ?string $summary): void

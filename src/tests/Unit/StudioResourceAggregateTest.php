@@ -10,6 +10,7 @@ use App\Studio\Events\ResourceDetailsUpdated;
 use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
 use App\Studio\Events\ResourceRegistered;
+use App\Studio\Events\ResourceRenamed;
 use App\Studio\Events\StageAssigneesRecorded;
 use App\Studio\Exceptions\ResourceRuleViolation;
 use App\Studio\ProductionStage;
@@ -59,9 +60,9 @@ class StudioResourceAggregateTest extends TestCase
     public function test_registration_can_start_from_a_middle_stage_and_progress_can_move_back(): void
     {
         StudioResourceAggregate::fake()
-            ->when(fn ($r) => $r->register(ResourceKind::Article, null, null, ResourceProgress::InReview))
+            ->when(fn ($r) => $r->register(ResourceKind::Article, '冬の特集記事', null, null, ResourceProgress::InReview))
             ->assertRecorded([
-                new ResourceRegistered('article', null, null),
+                new ResourceRegistered('article', null, null, '冬の特集記事'),
                 new ResourceProgressRecorded('in_review'),
             ])
             ->when(fn ($r) => $r->recordProgress(ResourceProgress::Editing))
@@ -183,6 +184,26 @@ class StudioResourceAggregateTest extends TestCase
         $this->assertViolation('files', fn () => StudioResourceAggregate::fake()
             ->given([new ResourceRegistered('audio', null, null)])
             ->when(fn ($r) => $r->attachFiles([])));
+    }
+
+    public function test_a_name_is_required_trimmed_and_only_recorded_when_it_changes(): void
+    {
+        $this->assertViolation('name', fn () => StudioResourceAggregate::fake()
+            ->when(fn ($r) => $r->register(ResourceKind::Audio, '  ', null, null)));
+
+        StudioResourceAggregate::fake()
+            ->given([new ResourceRegistered('audio', null, null, '第1回')])
+            ->when(fn ($r) => $r->rename(' 第1回 '))
+            ->assertNothingRecorded();
+
+        StudioResourceAggregate::fake()
+            ->given([new ResourceRegistered('audio', null, null)])
+            ->when(fn ($r) => $r->rename(' 過去の収録 '))
+            ->assertRecorded([new ResourceRenamed('過去の収録')]);
+
+        $this->assertViolation('name', fn () => StudioResourceAggregate::fake()
+            ->given([new ResourceRegistered('audio', null, null, '第1回')])
+            ->when(fn ($r) => $r->rename(str_repeat('あ', 256))));
     }
 
     private function assertViolation(string $field, callable $operation): void

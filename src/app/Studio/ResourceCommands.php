@@ -21,7 +21,7 @@ use Throwable;
  */
 class ResourceCommands
 {
-    /** @param array{kind: string, url?: ?string, summary?: ?string, progress?: ?string} $input */
+    /** @param array{kind: string, name: string, url?: ?string, summary?: ?string, progress?: ?string} $input */
     public function register(array $input): StudioResource
     {
         $uuid = (string) Str::uuid();
@@ -29,6 +29,7 @@ class ResourceCommands
 
         $this->handle($uuid, fn (StudioResourceAggregate $resource) => $resource->register(
             ResourceKind::from($input['kind']),
+            $input['name'],
             $input['url'] ?? null,
             $input['summary'] ?? null,
             $progress,
@@ -37,13 +38,23 @@ class ResourceCommands
         return StudioResource::query()->where('uuid', $uuid)->firstOrFail();
     }
 
-    /** @param array{kind?: string, url?: ?string, summary?: ?string} $input */
+    /**
+     * 名前の変更と URL・概要文の更新を一度に保存する。どちらかが拒否されれば両方とも保存しない。
+     *
+     * @param  array{kind?: string, name?: string, url?: ?string, summary?: ?string}  $input
+     */
     public function update(StudioResource $resource, array $input): void
     {
-        $this->handle($resource->uuid, fn (StudioResourceAggregate $aggregate) => $aggregate->updateDetails(
-            isset($input['kind']) ? ResourceKind::from($input['kind']) : null,
-            Arr::only($input, ['url', 'summary']),
-        ));
+        $this->handle($resource->uuid, function (StudioResourceAggregate $aggregate) use ($input) {
+            if (array_key_exists('name', $input)) {
+                $aggregate->rename($input['name']);
+            }
+
+            return $aggregate->updateDetails(
+                isset($input['kind']) ? ResourceKind::from($input['kind']) : null,
+                Arr::only($input, ['url', 'summary']),
+            );
+        });
     }
 
     public function attach(string $articleId, int $materialId): void

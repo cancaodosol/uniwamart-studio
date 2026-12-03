@@ -14,6 +14,7 @@ use App\Studio\Events\ResourceDetailsUpdated;
 use App\Studio\Events\ResourceFileAttached;
 use App\Studio\Events\ResourceProgressRecorded;
 use App\Studio\Events\ResourceRegistered;
+use App\Studio\Events\ResourceRenamed;
 use App\Studio\Events\StageAssigneesRecorded;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -32,10 +33,16 @@ class StudioResourceProjector extends Projector
         $resource->writeable()->fill([
             'uuid' => $event->aggregateRootUuid(),
             'kind' => $event->kind,
+            'name' => $event->name,
             'url' => $event->url,
             'summary' => $event->summary,
             'updated_at' => $event->createdAt(),
         ])->save();
+    }
+
+    public function onResourceRenamed(ResourceRenamed $event): void
+    {
+        $this->update($event, ['name' => $event->name]);
     }
 
     public function onResourceDetailsUpdated(ResourceDetailsUpdated $event): void

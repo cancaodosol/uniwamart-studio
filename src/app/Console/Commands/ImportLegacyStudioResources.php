@@ -37,7 +37,7 @@ class ImportLegacyStudioResources extends Command
                 DB::table('studio_resources')->where('id', $row->id)->update(['uuid' => $uuids[$row->id]]);
 
                 StudioResourceAggregate::retrieve($uuids[$row->id])
-                    ->register(ResourceKind::from($row->kind), $row->url, $row->summary)
+                    ->importLegacy(ResourceKind::from($row->kind), $row->url, $row->summary)
                     ->persist();
             }
 

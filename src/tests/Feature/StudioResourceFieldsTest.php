@@ -21,7 +21,7 @@ class StudioResourceFieldsTest extends TestCase
     {
         $summary = str_repeat('a', 160).'z';
 
-        $this->post(route('studio.resources.store'), ['kind' => 'draft', 'summary' => $summary])
+        $this->post(route('studio.resources.store'), ['name' => '取材メモ', 'kind' => 'draft', 'summary' => $summary])
             ->assertRedirect()->assertSessionHasNoErrors();
 
         $this->get(route('studio.resources.index'))->assertOk()->assertSee($summary);
@@ -34,7 +34,7 @@ class StudioResourceFieldsTest extends TestCase
         $updated = $summary.'の追記';
 
         $detail = $this->post(route('studio.resources.store'), [
-            'kind' => 'draft', 'url' => $url, 'summary' => $summary,
+            'name' => '取材メモ', 'kind' => 'draft', 'url' => $url, 'summary' => $summary,
         ])->assertRedirect()->assertSessionHasNoErrors()->headers->get('Location');
 
         $this->get($detail)->assertOk()->assertSee($summary);
@@ -53,7 +53,7 @@ class StudioResourceFieldsTest extends TestCase
         $url = $baseUrl.'#'.str_repeat('a', 2048 - strlen($baseUrl));
         $updated = $url.'b';
 
-        $detail = $this->post(route('studio.resources.store'), ['kind' => $kind, 'url' => $url])
+        $detail = $this->post(route('studio.resources.store'), ['name' => '取材メモ', 'kind' => $kind, 'url' => $url])
             ->assertRedirect()->assertSessionHasNoErrors()->headers->get('Location');
 
         $this->get($detail)->assertOk()->assertSee('href="'.$url.'"', false);
@@ -75,7 +75,7 @@ class StudioResourceFieldsTest extends TestCase
     #[DataProvider('urlsWithDotSegments')]
     public function test_a_url_with_dot_segments_is_saved_and_displayed_as_entered(string $kind, string $url): void
     {
-        $detail = $this->post(route('studio.resources.store'), ['kind' => $kind, 'url' => $url])
+        $detail = $this->post(route('studio.resources.store'), ['name' => '取材メモ', 'kind' => $kind, 'url' => $url])
             ->assertRedirect()->assertSessionHasNoErrors()->headers->get('Location');
         $this->get($detail)->assertOk()->assertSee('href="'.$url.'"', false);
 
@@ -101,15 +101,15 @@ class StudioResourceFieldsTest extends TestCase
         $editor = 'https://example.org/blog/edit/1';
         $store = route('studio.resources.store');
 
-        $this->postJson($store, ['kind' => 'article', 'url' => $folder])
+        $this->postJson($store, ['name' => '取材メモ', 'kind' => 'article', 'url' => $folder])
             ->assertUnprocessable()->assertJsonValidationErrors('url');
         $this->assertDatabaseCount('studio_resources', 0);
 
-        $photo = $this->post($store, ['kind' => 'photo', 'url' => $folder])
+        $photo = $this->post($store, ['name' => '取材メモ', 'kind' => 'photo', 'url' => $folder])
             ->assertRedirect()->assertSessionHasNoErrors()->headers->get('Location');
         $this->get($photo)->assertOk()->assertSee('href="'.$folder.'"', false);
 
-        $article = $this->post($store, ['kind' => 'article', 'url' => $editor])
+        $article = $this->post($store, ['name' => '取材メモ', 'kind' => 'article', 'url' => $editor])
             ->assertRedirect()->assertSessionHasNoErrors()->headers->get('Location');
         $this->patchJson($article, ['url' => $folder])
             ->assertUnprocessable()->assertJsonValidationErrors('url');
@@ -121,7 +121,7 @@ class StudioResourceFieldsTest extends TestCase
     public function test_a_wordpress_post_edit_url_can_be_saved_for_an_article(string $url): void
     {
         $detail = $this->post(route('studio.resources.store'), [
-            'kind' => 'article', 'url' => $url,
+            'name' => '取材メモ', 'kind' => 'article', 'url' => $url,
         ])->assertRedirect()->assertSessionHasNoErrors()->headers->get('Location');
 
         $this->assertDatabaseHas('studio_resources', ['id' => basename($detail), 'url' => $url]);
@@ -139,11 +139,11 @@ class StudioResourceFieldsTest extends TestCase
     {
         $store = route('studio.resources.store');
 
-        $this->postJson($store, ['kind' => $kind, 'url' => $wrongUrl])
+        $this->postJson($store, ['name' => '取材メモ', 'kind' => $kind, 'url' => $wrongUrl])
             ->assertUnprocessable()->assertJsonValidationErrors('url');
         $this->assertDatabaseCount('studio_resources', 0);
 
-        $detail = $this->post($store, ['kind' => $kind, 'url' => $validUrl])
+        $detail = $this->post($store, ['name' => '取材メモ', 'kind' => $kind, 'url' => $validUrl])
             ->assertRedirect()->assertSessionHasNoErrors()->headers->get('Location');
         $this->patchJson($detail, ['url' => $wrongUrl])
             ->assertUnprocessable()->assertJsonValidationErrors('url');
