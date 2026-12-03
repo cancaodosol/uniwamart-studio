@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\StudioResource;
+use App\Studio\ResourceCommands;
 use App\Studio\ResourceKind;
 use DOMDocument;
 use DOMXPath;
@@ -224,7 +225,7 @@ class StudioResourceTest extends TestCase
     {
         $article = $this->registerResource('article');
         $materials = collect(range(1, 31))
-            ->map(fn () => StudioResource::query()->create(['kind' => ResourceKind::Audio]));
+            ->map(fn () => app(ResourceCommands::class)->register(['kind' => ResourceKind::Audio->value]));
         $lastMaterial = $materials->last();
         $lastUrl = route('studio.resources.show', $lastMaterial);
 

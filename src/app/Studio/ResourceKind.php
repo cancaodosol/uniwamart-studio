@@ -36,6 +36,39 @@ enum ResourceKind: string
         return $this === self::Draft;
     }
 
+    /** 制作進捗と公開情報を記録する種類か。写真・原稿は依頼先だけを記録する。 */
+    public function tracksProduction(): bool
+    {
+        return $this->progressOptions() !== [];
+    }
+
+    /** @return list<ResourceProgress> */
+    public function progressOptions(): array
+    {
+        return match ($this) {
+            self::Audio, self::Video => [
+                ResourceProgress::RecordingPlanned, ResourceProgress::Recorded, ResourceProgress::Editing,
+                ResourceProgress::MaterialComplete, ResourceProgress::Scheduled, ResourceProgress::Published,
+            ],
+            self::Article => [
+                ResourceProgress::Draft, ResourceProgress::Editing, ResourceProgress::InReview,
+                ResourceProgress::ReviewOk, ResourceProgress::Scheduled, ResourceProgress::Published,
+            ],
+            self::Photo, self::Draft => [],
+        };
+    }
+
+    public function allowsProgress(ResourceProgress $progress): bool
+    {
+        return in_array($progress, $this->progressOptions(), true);
+    }
+
+    /** 記事の担当者が手動で付け外しする「収録待ち」を持つ種類か。 */
+    public function canWaitForRecording(): bool
+    {
+        return $this === self::Article;
+    }
+
     /** @return array<string, string> */
     public function fieldErrors(?string $url, ?string $summary): array
     {

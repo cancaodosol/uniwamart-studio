@@ -1,0 +1,256 @@
+<?php
+
+namespace App\Studio;
+
+use App\Studio\Events\MaterialAttachedToArticle;
+use App\Studio\Events\PublicationInfoRecorded;
+use App\Studio\Events\RecordingWaitCleared;
+use App\Studio\Events\RecordingWaitMarked;
+use App\Studio\Events\ResourceDetailsUpdated;
+use App\Studio\Events\ResourceProgressRecorded;
+use App\Studio\Events\ResourceRegistered;
+use App\Studio\Events\StageAssigneesRecorded;
+use App\Studio\Exceptions\ResourceRuleViolation;
+use Spatie\EventSourcing\AggregateRoots\AggregateRoot;
+
+/**
+ * Studio Resource 一件の書き込みモデル。
+ *
+ * 進捗は種類に合う値ならどの値からでも登録・訂正でき、順序や通過工程を強制しない。
+ * 公開予約済み・公開済みは公開先で起きた結果の記録で、公開情報の保存では進捗を変えない。
+ * 状態が変わらない操作はイベントを記録しない。
+ */
+final class StudioResourceAggregate extends AggregateRoot
+{
+    private ?ResourceKind $kind = null;
+
+    private ?string $url = null;
+
+    private ?string $summary = null;
+
+    private ?ResourceProgress $progress = null;
+
+    private bool $waitingForRecording = false;
+
+    /** @var array<string, true> */
+    private array $materialUuids = [];
+
+    /** @var array{plannedOn: ?string, publishedOn: ?string, destinations: list<array{medium: string, url: ?string}>} */
+    private array $publication = ['plannedOn' => null, 'publishedOn' => null, 'destinations' => []];
+
+    /** @var array<string, list<string>> */
+    private array $assignees = [];
+
+    public function register(ResourceKind $kind, ?string $url, ?string $summary, ?ResourceProgress $progress = null): static
+    {
+        if ($this->kind !== null) {
+            throw ResourceRuleViolation::on('kind', 'この Resource は登録済みです。');
+        }
+
+        $this->guardDetails($kind, $url, $summary);
+
+        if ($progress !== null) {
+            $this->guardProgress($kind, $progress);
+        }
+
+        $this->recordThat(new ResourceRegistered($kind->value, $url, $summary));
+
+        if ($progress !== null) {
+            $this->recordThat(new ResourceProgressRecorded($progress->value));
+        }
+
+        return $this;
+    }
+
+    /**
+     * 渡された項目だけを変更し、渡されなかった項目は現在の値を保つ。
+     *
+     * @param  array{url?: ?string, summary?: ?string}  $changes
+     */
+    public function updateDetails(?ResourceKind $requestedKind, array $changes): static
+    {
+        $kind = $this->registeredKind();
+
+        if ($requestedKind !== null && $requestedKind !== $kind) {
+            throw ResourceRuleViolation::on('kind', '登録済みの種類は変更できません。');
+        }
+
+        $this->guardDetails($kind, $changes['url'] ?? null, $changes['summary'] ?? null);
+
+        $url = array_key_exists('url', $changes) ? $changes['url'] : $this->url;
+        $summary = array_key_exists('summary', $changes) ? $changes['summary'] : $this->summary;
+
+        if ($url === $this->url && $summary === $this->summary) {
+            return $this;
+        }
+
+        return $this->recordThat(new ResourceDetailsUpdated($url, $summary));
+    }
+
+    /** 素材の種類は別 Aggregate の事実なので、呼び出し側が Read Model から渡す。 */
+    public function attachMaterial(string $materialUuid, ResourceKind $materialKind): static
+    {
+        if ($this->registeredKind() !== ResourceKind::Article) {
+            throw ResourceRuleViolation::on('material_id', '素材を紐付けられるのは記事のみです。');
+        }
+
+        if ($materialKind === ResourceKind::Article) {
+            throw ResourceRuleViolation::on('material_id', '登録済みの音声・動画・写真・原稿を選んでください。');
+        }
+
+        if (isset($this->materialUuids[$materialUuid])) {
+            return $this;
+        }
+
+        return $this->recordThat(new MaterialAttachedToArticle($materialUuid));
+    }
+
+    public function recordProgress(ResourceProgress $progress): static
+    {
+        $this->guardProgress($this->registeredKind(), $progress);
+
+        if ($progress === $this->progress) {
+            return $this;
+        }
+
+        return $this->recordThat(new ResourceProgressRecorded($progress->value));
+    }
+
+    /** 収録待ちは進捗と独立しており、付け外ししても進捗は変わらない。 */
+    public function setWaitingForRecording(bool $waiting): static
+    {
+        if (! $this->registeredKind()->canWaitForRecording()) {
+            throw ResourceRuleViolation::on('waiting', '収録待ちを設定できるのは記事のみです。');
+        }
+
+        if ($waiting === $this->waitingForRecording) {
+            return $this;
+        }
+
+        return $this->recordThat($waiting ? new RecordingWaitMarked : new RecordingWaitCleared);
+    }
+
+    /**
+     * 予定日・実績日・公開先を Resource 単位でまとめて置き換える。進捗は変えない。
+     *
+     * @param  array<string, ?string>  $destinations  媒体の値 => 公開先 URL（省略可）
+     */
+    public function recordPublication(?string $plannedOn, ?string $publishedOn, array $destinations): static
+    {
+        if (! $this->registeredKind()->tracksProduction()) {
+            throw ResourceRuleViolation::on('publication', '公開情報を記録できるのは音声・動画・記事のみです。');
+        }
+
+        $normalized = [];
+        foreach (PublicationMedium::cases() as $medium) {
+            if (array_key_exists($medium->value, $destinations)) {
+                $normalized[] = ['medium' => $medium->value, 'url' => $destinations[$medium->value]];
+            }
+        }
+
+        if (count($normalized) !== count($destinations)) {
+            throw ResourceRuleViolation::on('destinations', '選択できる公開先の媒体を指定してください。');
+        }
+
+        $publication = ['plannedOn' => $plannedOn, 'publishedOn' => $publishedOn, 'destinations' => $normalized];
+
+        if ($publication === $this->publication) {
+            return $this;
+        }
+
+        return $this->recordThat(new PublicationInfoRecorded($plannedOn, $publishedOn, $normalized));
+    }
+
+    /**
+     * 指定した工程の依頼先だけを置き換える。依頼先は名前の記録で、Studio の権限とは結び付かない。
+     *
+     * @param  list<string>  $assignees
+     */
+    public function recordStageAssignees(ProductionStage $stage, array $assignees): static
+    {
+        $this->registeredKind();
+
+        $normalized = array_values(array_unique(array_filter(
+            array_map(fn (string $name) => trim($name), $assignees),
+            fn (string $name) => $name !== '',
+        )));
+
+        if ($normalized === ($this->assignees[$stage->value] ?? [])) {
+            return $this;
+        }
+
+        return $this->recordThat(new StageAssigneesRecorded($stage->value, $normalized));
+    }
+
+    protected function applyResourceRegistered(ResourceRegistered $event): void
+    {
+        $this->kind = ResourceKind::from($event->kind);
+        $this->url = $event->url;
+        $this->summary = $event->summary;
+    }
+
+    protected function applyResourceDetailsUpdated(ResourceDetailsUpdated $event): void
+    {
+        $this->url = $event->url;
+        $this->summary = $event->summary;
+    }
+
+    protected function applyMaterialAttachedToArticle(MaterialAttachedToArticle $event): void
+    {
+        $this->materialUuids[$event->materialUuid] = true;
+    }
+
+    protected function applyResourceProgressRecorded(ResourceProgressRecorded $event): void
+    {
+        $this->progress = ResourceProgress::from($event->progress);
+    }
+
+    protected function applyRecordingWaitMarked(RecordingWaitMarked $event): void
+    {
+        $this->waitingForRecording = true;
+    }
+
+    protected function applyRecordingWaitCleared(RecordingWaitCleared $event): void
+    {
+        $this->waitingForRecording = false;
+    }
+
+    protected function applyPublicationInfoRecorded(PublicationInfoRecorded $event): void
+    {
+        $this->publication = [
+            'plannedOn' => $event->plannedOn,
+            'publishedOn' => $event->publishedOn,
+            'destinations' => $event->destinations,
+        ];
+    }
+
+    protected function applyStageAssigneesRecorded(StageAssigneesRecorded $event): void
+    {
+        $this->assignees[$event->stage] = $event->assignees;
+    }
+
+    private function registeredKind(): ResourceKind
+    {
+        return $this->kind ?? throw ResourceRuleViolation::on('resource', 'Resource が登録されていません。');
+    }
+
+    private function guardDetails(ResourceKind $kind, ?string $url, ?string $summary): void
+    {
+        $errors = $kind->fieldErrors($url, $summary);
+
+        if ($errors !== []) {
+            throw ResourceRuleViolation::withErrors($errors);
+        }
+    }
+
+    private function guardProgress(ResourceKind $kind, ResourceProgress $progress): void
+    {
+        if (! $kind->tracksProduction()) {
+            throw ResourceRuleViolation::on('progress', $kind->label().'には制作進捗を記録できません。');
+        }
+
+        if (! $kind->allowsProgress($progress)) {
+            throw ResourceRuleViolation::on('progress', $kind->label().'の進捗として選べない値です。');
+        }
+    }
+}

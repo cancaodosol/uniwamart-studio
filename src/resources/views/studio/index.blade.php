@@ -16,6 +16,7 @@
                 @foreach ($resources as $resource)
                     <li>
                         <a href="{{ route('studio.resources.show', $resource) }}">{{ $resource->kind->label() }} #{{ $resource->id }}</a>
+                        @include('studio.progress', ['resource' => $resource])
                         @if ($resource->url !== null)
                             <p><a href="{{ $resource->url }}">{{ $resource->kind->urlLabel() }}</a></p>
                         @endif

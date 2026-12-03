@@ -26,6 +26,9 @@
                 @csrf
                 <input type="hidden" name="kind" value="{{ $kind->value }}">
                 @include('studio.fields', ['url' => old('url'), 'summary' => old('summary')])
+                @if ($kind->tracksProduction())
+                    @include('studio.progress-select', ['kind' => $kind, 'selected' => old('progress'), 'optional' => true])
+                @endif
                 <button class="button" type="submit">登録する</button>
             </form>
         @endif

@@ -2,21 +2,43 @@
 
 namespace App\Models;
 
+use App\Models\Projections\IntegerKeyProjection;
 use App\Studio\ResourceKind;
-use Illuminate\Database\Eloquent\Model;
+use App\Studio\ResourceProgress;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class StudioResource extends Model
+/** StudioResourceProjector が作る読み取り専用の Resource。書き込みは StudioResourceAggregate を通す。 */
+class StudioResource extends IntegerKeyProjection
 {
-    protected $fillable = ['kind', 'url', 'summary'];
+    protected $fillable = [
+        'uuid', 'kind', 'url', 'summary', 'progress', 'waiting_for_recording',
+        'planned_on', 'published_on', 'created_at', 'updated_at',
+    ];
 
     protected function casts(): array
     {
-        return ['kind' => ResourceKind::class];
+        return [
+            'kind' => ResourceKind::class,
+            'progress' => ResourceProgress::class,
+            'waiting_for_recording' => 'boolean',
+            'planned_on' => 'date',
+            'published_on' => 'date',
+        ];
     }
 
     public function materials(): BelongsToMany
     {
         return $this->belongsToMany(self::class, 'studio_article_materials', 'article_id', 'material_id');
+    }
+
+    public function destinations(): HasMany
+    {
+        return $this->hasMany(StudioResourceDestination::class, 'resource_id')->orderBy('position');
+    }
+
+    public function assignments(): HasMany
+    {
+        return $this->hasMany(StudioResourceAssignment::class, 'resource_id')->orderBy('position');
     }
 }

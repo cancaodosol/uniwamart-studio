@@ -33,6 +33,14 @@
         .summary { white-space: pre-wrap; overflow-wrap: anywhere; }
         .error { color: #a12323; }
         .pagination { margin-top: 1rem; display: flex; gap: 1.5rem; }
+        .badge { display: inline-block; margin-left: .5rem; padding: 0 .5rem; border: 1px solid #947100; border-radius: 1rem;
+            color: #5c4600; background: #fff8e0; font-size: .875rem; }
+        .muted { color: #56685e; }
+        fieldset { border: 1px solid #d6dfd8; border-radius: .5rem; margin: 0 0 1rem; padding: .75rem 1rem; }
+        legend { font-weight: 600; padding: 0 .25rem; }
+        .checkbox { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+        .checkbox input { width: auto; margin: 0; }
+        .stage + .stage { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid #d6dfd8; }
     </style>
 </head>
 <body>

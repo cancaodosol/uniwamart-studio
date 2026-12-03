@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\StudioResource;
+use App\Studio\ProductionStage;
+use App\Studio\PublicationMedium;
 use App\Studio\ResourceKind;
 use Illuminate\Contracts\View\View;
 
@@ -22,7 +24,12 @@ class StudioResourceController extends Controller
 
     public function show(StudioResource $resource): View
     {
-        $data = ['resource' => $resource];
+        $resource->load(['destinations', 'assignments']);
+        $data = [
+            'resource' => $resource,
+            'media' => PublicationMedium::cases(),
+            'stages' => ProductionStage::cases(),
+        ];
 
         if ($resource->kind === ResourceKind::Article) {
             $data['materials'] = $resource->materials()->orderBy('studio_resources.id')
